@@ -7,7 +7,7 @@ For each alpha (cross-cut dependence of the label) and several seeds:
     entanglement ablation (B7), and the full Q-dial,
   * record cut-entanglement and the two accuracy gaps:
         Delta_linear = acc(B0) - acc(B2 linear fusion)   [classical + quantum]
-        Delta_mlp    = acc(B0) - acc(B2 MLP fusion)       [genuinely quantum]
+        Delta_mlp    = acc(B0) - acc(B2 MLP fusion)       [frozen-fusion gap; partly an expressivity gap]
 
 Outputs: results/h1_results.json and results/h1_*.png
 

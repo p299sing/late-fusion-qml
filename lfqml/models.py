@@ -81,8 +81,10 @@ def evaluate_baselines(tq: TrainedQNN, X_tr, y_tr, X_te, y_te,
     # Two fusion heads matter for a FAIR test of "how much is quantum":
     #   * linear head  -> also loses classical nonlinear (product-of-marginals)
     #                     cross-correlations, so its gap over-attributes to 'quantum'.
-    #   * MLP head      -> can form products of marginals, so a residual gap over
-    #                     reconstruction is genuinely non-factorisable (quantum).
+    #   * MLP head      -> can form products of marginals.  A residual gap of this FROZEN
+    #                     readout is not evidence of a non-factorisable (quantum) signal: it
+    #                     also appears when the trained circuit is nearly a product state,
+    #                     and uncoupled training removes most of it (exp_controls.py).
     # H1 is tested against the MLP variant; the linear variant is reported to show
     # the classical-vs-quantum decomposition of the gap.
     S_tr, S_te = _subcircuit_features(pre_tr), _subcircuit_features(pre_te)

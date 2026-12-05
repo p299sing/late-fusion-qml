@@ -16,6 +16,22 @@ import numpy as np
 from scipy.optimize import minimize
 
 
+def cross_products(F: np.ndarray, n_A: int, n_B: int) -> np.ndarray:
+    """Append the n_A*n_B cross-register products m_A[i]*m_B[j] to local Z features.
+
+    F holds one <Z> per qubit, register A first (the layout of
+    cutting.subcircuit_raw_features with paulis=(Z,)).  The products are computed
+    classically from numbers that late fusion measures anyway, so they add no
+    quantum execution.  For a product state <Z_a Z_b> = <Z_a><Z_b>, so these
+    columns hand the head the correlators of the uncoupled circuit explicitly
+    (multiplicative fusion); see experiments/exp_controls.py.
+    """
+    F = np.atleast_2d(F)
+    A, B = F[:, :n_A], F[:, n_A:n_A + n_B]
+    prod = (A[:, :, None] * B[:, None, :]).reshape(len(F), n_A * n_B)
+    return np.hstack([F, prod])
+
+
 def _sigmoid(z):
     return 1.0 / (1.0 + np.exp(-np.clip(z, -30, 30)))
 

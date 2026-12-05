@@ -20,10 +20,12 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from lfqml.circuits import QNNConfig
-from lfqml import datasets
+from lfqml.circuits import QNNConfig, prepare
+from lfqml import datasets, cutting
 from lfqml.train import train_qnn
 from lfqml.models import evaluate_baselines
+from lfqml.fusion import MLPHead, cross_products
+from lfqml.metrics import classification_metrics
 
 RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
 os.makedirs(RESULTS, exist_ok=True)
@@ -32,7 +34,7 @@ OUT = os.path.join(RESULTS, "dense_alpha_results.json")
 ALPHAS = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0]
 SEEDS = list(range(8))
 N_SAMPLES, N_TRAIN = 300, 180
-WORKERS = 6
+WORKERS = int(os.environ.get("LFQML_WORKERS", 6))
 
 
 def knee_rel(qcurve, frac=0.95):
@@ -63,6 +65,15 @@ def one_run(job):
     res = evaluate_baselines(tq, Xtr, ytr, Xte, yte)
     qcurve = [{"Q": p["Q"], "accuracy": p["accuracy"],
                "cost_overhead": p["cost_overhead"]} for p in res["Qdial"]]
+    # Controls added in the December 2026 revision; the fields above are unchanged.
+    #  * coupling_angle: the trained RZZ angle, to test whether S_A adds anything
+    #    beyond |sin phi| as a knee predictor (partial correlation, analyze_controls.py);
+    #  * acc_B2_mlp_prod: frozen fusion whose head also receives the classical
+    #    cross-register products <Z_a><Z_b> of the local features (no extra circuits).
+    S_tr = np.array([cutting.subcircuit_raw_features(prepare(cfg, tq.params, x)) for x in Xtr])
+    S_te = np.array([cutting.subcircuit_raw_features(prepare(cfg, tq.params, x)) for x in Xte])
+    head_p = MLPHead(hidden=8, seed=0).fit(cross_products(S_tr, 2, 2), ytr)
+    acc_prod = classification_metrics(yte, head_p.predict_proba(cross_products(S_te, 2, 2)))["accuracy"]
     return {"alpha": alpha, "seed": seed,
             "acc_B0": res["B0_uncut"]["accuracy"],
             "acc_B2_mlp": res["B2_fusion_mlp"]["accuracy"],
@@ -70,7 +81,9 @@ def one_run(job):
             "cut_ent": res["cut_entanglement"],
             "kneeQ": knee_rel(qcurve),
             "kneeQ_abs": knee_abs(qcurve),
-            "qdial": qcurve}
+            "qdial": qcurve,
+            "coupling_angle": res["coupling_angle"],
+            "acc_B2_mlp_prod": acc_prod}
 
 
 def correlations(rows, knee_key):

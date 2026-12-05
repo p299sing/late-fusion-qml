@@ -1,6 +1,14 @@
 """
 exp_scaleup.py -- W2: fusion keeps training at scales where reconstruction is infeasible.
 
+STATUS (December 2026): superseded by exp_scaleup_exact.py.  The trainer used here takes finite-difference
+gradients, and scipy's L-BFGS-B stops after maxfun = 15000 loss evaluations, i.e. after about
+15000/(N+1) gradient evaluations for N parameters whatever the nominal budget: at most 35 at 16
+qubits and 26 at 20 for the fusion model.  None of the runs of this script is converged, and the
+statement below that the uncut reference cannot be trained at 16 qubits describes a limit of this
+trainer, not of the model.  exp_scaleup_exact.py trains every model to convergence with exact
+gradients (reference at 12, 14 and 16 qubits).
+
 Reviewer attack: "the exponential-vs-linear thesis is shown only where the exponential is
 affordable (k<=3, n<=8)."  Answer: late fusion never builds the joint state -- each
 subcircuit is HALF width -- so we can train fusion at n=12..20 qubits and k=6..10 cuts,

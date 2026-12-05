@@ -1,0 +1,212 @@
+[
+ {
+  "kind": "deep_probe",
+  "qubits": 2,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.21643640042045906
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 4,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.07670398643161426
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 6,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.016811406092883004
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 8,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.007617315707040024
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 10,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.006319642692608765
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 12,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.004462458121999405
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 14,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.0031329468043691387
+ },
+ {
+  "kind": "deep_probe",
+  "qubits": 16,
+  "depth": 20,
+  "n_samples": 200,
+  "grad_var": 0.0036460148621759512
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 4,
+  "full_width": 4,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.14425701835388893,
+  "grad_var_pre_A_mean": 0.07456069338432023,
+  "grad_var_post_A_mean": 0.05437158777843261,
+  "grad_var_register_A_max": 0.17059948823820015,
+  "grad_var_coupling": 0.08277276116373035
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 2,
+  "full_width": 4,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.1983411679067431,
+  "grad_var_pre_A_mean": 0.10167294221084414,
+  "grad_var_post_A_mean": 0.07344819578192896,
+  "grad_var_register_A_max": 0.23111357986209569,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 6,
+  "full_width": 6,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.11078403337273017,
+  "grad_var_pre_A_mean": 0.03672272411999441,
+  "grad_var_post_A_mean": 0.028089656558520693,
+  "grad_var_register_A_max": 0.1281759536836155,
+  "grad_var_coupling": 0.052312619248906796
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 3,
+  "full_width": 6,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.12016877990469248,
+  "grad_var_pre_A_mean": 0.051023671309783795,
+  "grad_var_post_A_mean": 0.0371117382442554,
+  "grad_var_register_A_max": 0.16021089080674714,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 8,
+  "full_width": 8,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.0987411662796228,
+  "grad_var_pre_A_mean": 0.022229486895996117,
+  "grad_var_post_A_mean": 0.01665699361421373,
+  "grad_var_register_A_max": 0.1040521133034441,
+  "grad_var_coupling": 0.043662459167032514
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 4,
+  "full_width": 8,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.11418297533405763,
+  "grad_var_pre_A_mean": 0.03279892728833539,
+  "grad_var_post_A_mean": 0.022159138780963792,
+  "grad_var_register_A_max": 0.14131515243404777,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 10,
+  "full_width": 10,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.09386693994707054,
+  "grad_var_pre_A_mean": 0.01716660122074807,
+  "grad_var_post_A_mean": 0.012740979967299577,
+  "grad_var_register_A_max": 0.11280330005008211,
+  "grad_var_coupling": 0.034255024031786686
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 5,
+  "full_width": 10,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.1046704381435587,
+  "grad_var_pre_A_mean": 0.021448760218257375,
+  "grad_var_post_A_mean": 0.015937814315953848,
+  "grad_var_register_A_max": 0.12090253073920097,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 12,
+  "full_width": 12,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.09289441586436906,
+  "grad_var_pre_A_mean": 0.01438876746770098,
+  "grad_var_post_A_mean": 0.009832292288556269,
+  "grad_var_register_A_max": 0.10420875611204769,
+  "grad_var_coupling": 0.030156284360915588
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 6,
+  "full_width": 12,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.11451088048095799,
+  "grad_var_pre_A_mean": 0.01946498014327459,
+  "grad_var_post_A_mean": 0.013469367675246096,
+  "grad_var_register_A_max": 0.11925281990430409,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 14,
+  "full_width": 14,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.09927823043517904,
+  "grad_var_pre_A_mean": 0.011883118769903655,
+  "grad_var_post_A_mean": 0.00854627177765212,
+  "grad_var_register_A_max": 0.09927823043517904,
+  "grad_var_coupling": 0.03409966695204313
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 7,
+  "full_width": 14,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.10591629432897694,
+  "grad_var_pre_A_mean": 0.01609286201338218,
+  "grad_var_post_A_mean": 0.011274842510580507,
+  "grad_var_register_A_max": 0.11335431340391035,
+  "grad_var_coupling": null
+ },
+ {
+  "kind": "paper_coupled",
+  "qubits": 16,
+  "full_width": 16,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.09844674742596476,
+  "grad_var_pre_A_mean": 0.010472588526284205,
+  "grad_var_post_A_mean": 0.007955199374774211,
+  "grad_var_register_A_max": 0.10017120676022406,
+  "grad_var_coupling": 0.03342542656425937
+ },
+ {
+  "kind": "paper_half",
+  "qubits": 8,
+  "full_width": 16,
+  "draws": 400,
+  "grad_var_first_layer_q0": 0.1027501968120975,
+  "grad_var_pre_A_mean": 0.014427226310100419,
+  "grad_var_post_A_mean": 0.009941005172192097,
+  "grad_var_register_A_max": 0.1178143534339444,
+  "grad_var_coupling": null
+ }
+]

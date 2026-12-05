@@ -25,6 +25,8 @@ _late_fusion/
 │   ├── fusion.py       # classical readout heads (Logistic, MLP)
 │   ├── train.py        # trainers: QNN(B0), independent fusion, Kawase sum,
 │   │                   #   + multiclass softmax fusion (train_fusion_multiclass)
+│   ├── fastgrad.py     # the same models with exact reverse-mode gradients:
+│   │                   #   train_coupled / train_fusion / train_kawase_sum, run to convergence
 │   ├── datasets.py     # datasets incl. alpha-sweep, images, multiclass loaders
 │   ├── metrics.py      # accuracy/F1/AUC + cut-entanglement
 │   ├── models.py       # derive ALL baselines (B0/B1/B2/B6/B7 + Q-dial)
@@ -182,10 +184,13 @@ This is intentionally **not** on the critical path for the H1/H3/Q-dial science.
 
 ## 7. Performance / scaling up
 
-- Training (`train.py`) uses L-BFGS with **numerical** gradients — fine for ~20–40
-  params. For bigger circuits, swap in a **parameter-shift** gradient (each angle
-  appears once, so the shift rule is exact) and Adam. Hook: replace the `minimize`
-  call and provide `jac=`.
+- `train.py` uses L-BFGS-B with **numerical** gradients under a fixed iteration budget. That is
+  adequate for the 4–8 qubit studies, but scipy also stops after `maxfun` = 15000 loss
+  evaluations and one finite-difference gradient costs one evaluation per parameter, so wide
+  models are cut short (at most 42 gradient evaluations at 14 qubits). For anything wider, and whenever two
+  models are compared, use `fastgrad.py`: exact reverse-mode gradients for the same models,
+  losses and initial points, run until the optimiser's own stopping rule, with the iteration
+  count and convergence flag stored in `history`.
 - `evaluate_baselines` rebuilds the cut per sample; for large sweeps, cache
   `build_cut` results or vectorise the branch construction.
 - The Q-dial reuses `build_cut`, so sweeping Q is nearly free once B1 exists.

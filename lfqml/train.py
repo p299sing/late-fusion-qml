@@ -9,6 +9,16 @@ a drop-in speed upgrade later; see CODE_FLOW.md ("Performance / scaling up").
 The trained circuit is then handed to models.py, which derives every readout
 baseline (B0, B1, B2, B6, B7, Q-dial) from this ONE circuit so that the *only*
 variable across baselines is the readout method -- exactly what H1/H3 require.
+
+Optimiser budget (December 2026 audit).  `maxiter` counts L-BFGS-B iterations, but
+scipy also stops after `maxfun` = 15000 LOSS evaluations, and with finite-difference
+gradients one gradient costs N+1 of them (N = number of parameters).  A model with
+N parameters therefore gets at most about 15000/(N+1) gradient evaluations whatever
+`maxiter` says: no limit in practice for the 4-8 qubit studies (N <= 100), but at most
+42 for 14-qubit fusion (N = 353), 35 at 16 qubits and 26 at 20.  The
+default is kept so that the published result files stay reproducible; every trainer
+now takes `maxfun` explicitly and stores nit / nfev / status / message in `history`.
+For width >= 12 use lfqml/fastgrad.py (exact gradients, same models and losses).
 """
 
 from __future__ import annotations
@@ -22,6 +32,17 @@ from .circuits import (QNNConfig, init_params, param_count, prepare,
                        default_observables, full_features, Observable)
 from .fusion import _sigmoid, _bce
 from . import cutting, qsim
+
+
+SCIPY_DEFAULT_MAXFUN = 15000      # scipy's L-BFGS-B default; counts finite-difference evaluations
+
+
+def _lbfgs(loss, z0, maxiter, maxfun=SCIPY_DEFAULT_MAXFUN):
+    """L-BFGS-B with finite-difference gradients; returns (result, optimiser record)."""
+    res = minimize(loss, z0, method="L-BFGS-B", options={"maxiter": maxiter, "maxfun": maxfun})
+    msg = res.message if isinstance(res.message, str) else res.message.decode()
+    return res, {"loss": float(res.fun), "nit": int(res.nit), "nfev": int(res.nfev), "status": int(res.status),
+                 "message": msg, "converged": bool(res.status == 0), "maxiter": int(maxiter), "maxfun": int(maxfun)}
 
 
 def _make_feature_fn(cfg, X, paulis, cap=1024):
@@ -71,7 +92,7 @@ def b0_feature_matrix(cfg: QNNConfig, theta: np.ndarray, X: np.ndarray,
 
 def train_qnn(cfg: QNNConfig, X: np.ndarray, y: np.ndarray, seed: int = 0,
               l2: float = 1e-3, maxiter: int = 150, beta: float = 0.0,
-              verbose: bool = False) -> TrainedQNN:
+              verbose: bool = False, maxfun: int = SCIPY_DEFAULT_MAXFUN) -> TrainedQNN:
     """Jointly train quantum params + linear head on the uncut (B0) features.
 
     beta > 0 adds the FUSION-FRIENDLY entanglement penalty (H2): it penalises the
@@ -125,12 +146,12 @@ def train_qnn(cfg: QNNConfig, X: np.ndarray, y: np.ndarray, seed: int = 0,
             val += beta * mean_entanglement(theta)
         return val
 
-    res = minimize(loss, z0, method="L-BFGS-B", options={"maxiter": maxiter})
+    res, opt = _lbfgs(loss, z0, maxiter, maxfun)
     theta, w, b = unpack(res.x)
     if verbose:
         print(f"  train_qnn: final loss={res.fun:.4f}  loss_evals={evals['n']}  beta={beta}")
     return TrainedQNN(cfg=cfg, params=theta, head_w=w, head_b=b,
-                      observables=obs, history={"loss": float(res.fun), "beta": beta})
+                      observables=obs, history={**opt, "beta": beta})
 
 
 # --------------------------------------------------------------------------- #
@@ -143,6 +164,7 @@ class TrainedFusion:
     mlp_params: np.ndarray        # fusion head (1 hidden tanh layer)
     hidden: int
     paulis: tuple
+    history: dict | None = None   # optimiser record (nit, nfev, status, message, loss)
 
     def _features(self, X):
         return np.array([cutting.subcircuit_raw_features(
@@ -162,7 +184,8 @@ def _mlp_forward(mp, F, d, h):
 
 
 def train_fusion_independent(cfg: QNNConfig, X, y, seed=0, hidden=8,
-                             paulis=(qsim.Z,), maxiter=150, verbose=False) -> TrainedFusion:
+                             paulis=(qsim.Z,), maxiter=150, verbose=False,
+                             maxfun=SCIPY_DEFAULT_MAXFUN) -> TrainedFusion:
     """Train subcircuits + a classical fusion head JOINTLY, with NO coupling gate.
 
     This is genuine late fusion "from scratch": the two subcircuits never interact
@@ -189,11 +212,11 @@ def train_fusion_independent(cfg: QNNConfig, X, y, seed=0, hidden=8,
         p = _mlp_forward(mp, F, d, hidden)
         return _bce(p, y) + 1e-4 * float(q @ q) + 1e-4 * float(mp @ mp)
 
-    res = minimize(loss, z0, method="L-BFGS-B", options={"maxiter": maxiter})
+    res, opt = _lbfgs(loss, z0, maxiter, maxfun)
     if verbose:
         print(f"  train_fusion_independent: final loss={res.fun:.4f}")
     return TrainedFusion(cfg=cfg, q_params=res.x[:P], mlp_params=res.x[P:],
-                         hidden=hidden, paulis=paulis)
+                         hidden=hidden, paulis=paulis, history=opt)
 
 
 @dataclass
@@ -205,6 +228,7 @@ class TrainedKawase:
     q_params: np.ndarray
     scale: float
     bias: float
+    history: dict | None = None
 
     def predict_proba(self, X):
         s = np.array([cutting.subcircuit_raw_features(
@@ -212,7 +236,7 @@ class TrainedKawase:
         return _sigmoid(self.scale * s + self.bias)
 
 
-def train_kawase(cfg: QNNConfig, X, y, seed=0, maxiter=150) -> TrainedKawase:
+def train_kawase(cfg: QNNConfig, X, y, seed=0, maxiter=150, maxfun=SCIPY_DEFAULT_MAXFUN) -> TrainedKawase:
     """Kawase-style distributed QNN: subcircuits + parameter-free expectation sum."""
     cfg = replace(cfg, trainable_coupling=False, coupling_init=0.0)
     P = param_count(cfg)
@@ -235,8 +259,8 @@ def train_kawase(cfg: QNNConfig, X, y, seed=0, maxiter=150) -> TrainedKawase:
         p = _sigmoid(scale * sums(q) + bias)
         return _bce(p, y) + 1e-4 * float(q @ q)
 
-    res = minimize(loss, z0, method="L-BFGS-B", options={"maxiter": maxiter})
-    return TrainedKawase(cfg=cfg, q_params=res.x[:P], scale=res.x[P], bias=res.x[P + 1])
+    res, opt = _lbfgs(loss, z0, maxiter, maxfun)
+    return TrainedKawase(cfg=cfg, q_params=res.x[:P], scale=res.x[P], bias=res.x[P + 1], history=opt)
 
 
 # --------------------------------------------------------------------------- #
@@ -267,6 +291,7 @@ class TrainedFusionMC:
     hidden: int
     n_classes: int
     paulis: tuple
+    history: dict | None = None
 
     def predict_proba(self, X):
         F = np.array([cutting.subcircuit_raw_features(
@@ -278,7 +303,7 @@ class TrainedFusionMC:
 
 
 def train_fusion_multiclass(cfg: QNNConfig, X, y, n_classes, seed=0, hidden=8,
-                            paulis=(qsim.Z,), maxiter=150) -> TrainedFusionMC:
+                            paulis=(qsim.Z,), maxiter=150, maxfun=SCIPY_DEFAULT_MAXFUN) -> TrainedFusionMC:
     """K-way late fusion from scratch: independent subcircuits + softmax fusion head.
     Demonstrates the method is not limited to binary labels (G12)."""
     cfg = replace(cfg, trainable_coupling=False, coupling_init=0.0)
@@ -298,6 +323,6 @@ def train_fusion_multiclass(cfg: QNNConfig, X, y, n_classes, seed=0, hidden=8,
         ce = -np.mean(np.sum(Y * np.log(p + 1e-9), axis=1))
         return ce + 1e-4 * float(q @ q) + 1e-4 * float(mp @ mp)
 
-    res = minimize(loss, z0, method="L-BFGS-B", options={"maxiter": maxiter})
+    res, opt = _lbfgs(loss, z0, maxiter, maxfun)
     return TrainedFusionMC(cfg=cfg, q_params=res.x[:P], mlp_params=res.x[P:],
-                           hidden=hidden, n_classes=K, paulis=paulis)
+                           hidden=hidden, n_classes=K, paulis=paulis, history=opt)

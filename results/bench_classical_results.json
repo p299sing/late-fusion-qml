@@ -1,0 +1,375 @@
+{
+ "protocol": {
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "split": "identical to exp_benchmarks_uncoupled.split",
+  "svm_grid": {
+   "C": [
+    0.5,
+    1,
+    5,
+    10
+   ],
+   "gamma": [
+    "scale",
+    0.5,
+    1,
+    2
+   ]
+  },
+  "svm_selection": "5-fold cross-validation on the train split",
+  "mlp": "(32, 16), max_iter 2000"
+ },
+ "rows": [
+  {
+   "dataset": "moons",
+   "seed": 0,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "moons",
+   "seed": 1,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 0.9555555555555556
+  },
+  {
+   "dataset": "moons",
+   "seed": 2,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "moons",
+   "seed": 3,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9666666666666667
+  },
+  {
+   "dataset": "moons",
+   "seed": 4,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "moons",
+   "seed": 5,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 0.9777777777777777
+  },
+  {
+   "dataset": "moons",
+   "seed": 6,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "moons",
+   "seed": 7,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "moons",
+   "seed": 8,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9555555555555556,
+   "acc_mlp_same": 0.9777777777777777
+  },
+  {
+   "dataset": "moons",
+   "seed": 9,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "circles",
+   "seed": 0,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "circles",
+   "seed": 1,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9777777777777777
+  },
+  {
+   "dataset": "circles",
+   "seed": 2,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9777777777777777
+  },
+  {
+   "dataset": "circles",
+   "seed": 3,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9666666666666667,
+   "acc_mlp_same": 0.9777777777777777
+  },
+  {
+   "dataset": "circles",
+   "seed": 4,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "circles",
+   "seed": 5,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9666666666666667,
+   "acc_mlp_same": 0.9666666666666667
+  },
+  {
+   "dataset": "circles",
+   "seed": 6,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9444444444444444
+  },
+  {
+   "dataset": "circles",
+   "seed": 7,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9666666666666667
+  },
+  {
+   "dataset": "circles",
+   "seed": 8,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9777777777777777,
+   "acc_mlp_same": 0.9666666666666667
+  },
+  {
+   "dataset": "circles",
+   "seed": 9,
+   "n_train": 210,
+   "n_test": 90,
+   "acc_svm_same": 0.9888888888888889,
+   "acc_mlp_same": 0.9888888888888889
+  },
+  {
+   "dataset": "iris",
+   "seed": 0,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 1,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 2,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 3,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 4,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 5,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 6,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 7,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 8,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "iris",
+   "seed": 9,
+   "n_train": 70,
+   "n_test": 30,
+   "acc_svm_same": 1.0,
+   "acc_mlp_same": 1.0
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 0,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.935672514619883,
+   "acc_mlp_same": 0.9473684210526315,
+   "acc_svm_raw": 0.9707602339181286,
+   "acc_mlp_raw": 0.9707602339181286
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 1,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9298245614035088,
+   "acc_mlp_same": 0.9415204678362573,
+   "acc_svm_raw": 0.9766081871345029,
+   "acc_mlp_raw": 0.9590643274853801
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 2,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9590643274853801,
+   "acc_mlp_same": 0.9532163742690059,
+   "acc_svm_raw": 0.9707602339181286,
+   "acc_mlp_raw": 0.9766081871345029
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 3,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9239766081871345,
+   "acc_mlp_same": 0.935672514619883,
+   "acc_svm_raw": 0.9532163742690059,
+   "acc_mlp_raw": 0.9649122807017544
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 4,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9649122807017544,
+   "acc_mlp_same": 0.9532163742690059,
+   "acc_svm_raw": 0.9941520467836257,
+   "acc_mlp_raw": 0.9824561403508771
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 5,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9649122807017544,
+   "acc_mlp_same": 0.9649122807017544,
+   "acc_svm_raw": 0.9649122807017544,
+   "acc_mlp_raw": 0.9766081871345029
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 6,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.935672514619883,
+   "acc_mlp_same": 0.9415204678362573,
+   "acc_svm_raw": 0.9824561403508771,
+   "acc_mlp_raw": 0.9824561403508771
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 7,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9532163742690059,
+   "acc_mlp_same": 0.9707602339181286,
+   "acc_svm_raw": 0.9824561403508771,
+   "acc_mlp_raw": 0.9707602339181286
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 8,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9181286549707602,
+   "acc_mlp_same": 0.9473684210526315,
+   "acc_svm_raw": 0.9766081871345029,
+   "acc_mlp_raw": 0.9766081871345029
+  },
+  {
+   "dataset": "breast_cancer",
+   "seed": 9,
+   "n_train": 398,
+   "n_test": 171,
+   "acc_svm_same": 0.9298245614035088,
+   "acc_mlp_same": 0.935672514619883,
+   "acc_svm_raw": 0.9766081871345029,
+   "acc_mlp_raw": 0.9824561403508771
+  }
+ ]
+}

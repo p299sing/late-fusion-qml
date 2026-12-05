@@ -1,6 +1,10 @@
 """
 exp_benchmarks_ansatzB.py -- ansatz-robustness check for the benchmark ladder.
 
+STATUS (December 2026): as in exp_benchmarks.py, the fusion column here is FROZEN fusion (S1) and the
+Kawase column is a logistic regression on the sum of frozen features.  Uncoupled fusion (S2) under
+ansatz B is trained by exp_benchmarks_uncoupled.py (family "B").
+
 Same four datasets, split (70/30, preprocessing fit on train only), seeds (0..9)
 and baseline ladder (models.evaluate_baselines) as exp_benchmarks.py, but with
 ansatz "B" (RX,RY + CNOT ladder) and a FIXED maximally entangling coupling

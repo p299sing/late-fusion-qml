@@ -1,6 +1,12 @@
 """
 exp_shots.py -- Tier 1: fusion is MORE ROBUST than reconstruction under finite shots.
 
+STATUS (December 2026): superseded by exp_shots_sampled.py.  This script does not sample circuits: it
+uses FROZEN fusion and adds Gaussian noise of standard deviation gamma_S^k/sqrt(s) to reconstructed
+features and 1/sqrt(s) to fusion features, with heads trained on exact features.  The noise ratio is
+therefore an assumption of the script and not a result.  The revised finite-shot study samples
+every circuit of the physical decomposition and uses uncoupled fusion (exp_shots_sampled.py).
+
 Real devices estimate each expectation from a finite number of measurement runs
 ("shots"), which injects statistical noise ~ 1/sqrt(shots).  Reconstruction combines
 subcircuit results with a SIGNED quasiprobability sum whose variance is amplified by

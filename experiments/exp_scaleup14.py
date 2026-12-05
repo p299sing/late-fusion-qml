@@ -8,6 +8,9 @@ finishes, so partial results are usable. Reference training at n=14 uses finite-
 gradients over 16384-dim statevectors; expect hours per row.
 Run:  OMP_NUM_THREADS=1 python -m experiments.exp_scaleup14
 Output: results/scaleup_n14.json
+
+STATUS (December 2026): superseded by exp_scaleup_exact.py; see the note in exp_scaleup.py (finite
+differences, runs cut short by scipy's maxfun: at most 42 gradient evaluations for the fusion model).
 """
 import json
 import os

@@ -13,7 +13,12 @@ Faithful analog on our machinery:
   * compared against our Q-dial readout at the MATCHED subexperiment budget (n_subexp=T),
     and against pure fusion (T=0 gives the fusion features only).
 
-Sweep: alpha in {0, 0.5, 0.75, 1.0} x 5 seeds x budgets T in {1, 2, 4, 8, 16(all)}.
+  * head control (December 2026): the truncation is also given the dial's MLP-8 head, without
+    and with the raw fusion features (acc_marshall_mlp, acc_marshall_raw_mlp); the dial point
+    used at each budget is stored (qdial_n_subexp, qdial_Q) -- at T = 1 it is often Q = 0,
+    i.e. the fusion features alone.
+
+Sweep: alpha in {0, 0.5, 0.75, 1.0} x 10 seeds x budgets T in {1, 2, 4, 8, 16(all)}.
 Outputs: results/marshall_results.json
 Run:  python -m experiments.exp_marshall
 """
@@ -58,62 +63,77 @@ def term_summands(cd, observables, T):
     return np.array(feats)
 
 
-def qdial_acc_at_budget(qcurve, T):
-    """Q-dial accuracy at the largest n_subexp <= T (matched budget)."""
+def qdial_point_at_budget(qcurve, T):
+    """Q-dial point with the largest n_subexp <= T (matched budget), or None."""
     ok = [p for p in qcurve if p["n_subexp"] <= T]
-    return max(ok, key=lambda p: p["n_subexp"])["accuracy"] if ok else None
+    return max(ok, key=lambda p: p["n_subexp"]) if ok else None
+
+
+def one_run(job):
+    alpha, seed = job
+    cfg = QNNConfig(n_A=2, n_B=2, depth=2, n_cuts=2, trainable_coupling=True)
+    X, y = datasets.synthetic_partition(alpha, 2, 2, 300, seed=seed)
+    Xtr, ytr, Xte, yte = X[:180], y[:180], X[180:], y[180:]
+    tq = train_qnn(cfg, Xtr, ytr, seed=seed, maxiter=60)
+    pre_tr = [prepare(cfg, tq.params, x) for x in Xtr]
+    pre_te = [prepare(cfg, tq.params, x) for x in Xte]
+    cds_tr = [cutting.build_cut(pc) for pc in pre_tr]
+    cds_te = [cutting.build_cut(pc) for pc in pre_te]
+
+    # Q-dial reference curve on the SAME trained circuit
+    from lfqml.models import evaluate_baselines
+    res = evaluate_baselines(tq, Xtr, ytr, Xte, yte)
+    qcurve = res["Qdial"]
+
+    # raw fusion features: the strengthened Marshall+raw variant receives
+    # the same extra inputs the Q-dial gets (reviewer fairness check)
+    Rtr = np.array([cutting.subcircuit_raw_features(pc) for pc in pre_tr])
+    Rte = np.array([cutting.subcircuit_raw_features(pc) for pc in pre_te])
+    acc = lambda head, F: classification_metrics(yte, head.predict_proba(F))["accuracy"]
+
+    rows = []
+    for T in BUDGETS:
+        Ftr = np.array([term_summands(cd, tq.observables, T) for cd in cds_tr])
+        Fte = np.array([term_summands(cd, tq.observables, T) for cd in cds_te])
+        accM = acc(LogisticHead().fit(Ftr, ytr), Fte)
+        accMR = acc(LogisticHead().fit(np.hstack([Ftr, Rtr]), ytr), np.hstack([Fte, Rte]))
+        # December 2026 control: the truncation gets the dial's head (MLP-8, the head class and
+        # seed of models.evaluate_baselines), without and with the raw fusion features, so that
+        # the two readouts differ only in WHICH reconstruction quantities they are given.
+        accM_mlp = acc(MLPHead(hidden=8, seed=0).fit(Ftr, ytr), Fte)
+        accMR_mlp = acc(MLPHead(hidden=8, seed=0).fit(np.hstack([Ftr, Rtr]), ytr), np.hstack([Fte, Rte]))
+        pt = qdial_point_at_budget(qcurve, T)
+        rows.append({"alpha": alpha, "seed": seed, "budget_T": T,
+                     "acc_marshall": accM, "acc_marshall_raw": accMR,
+                     "acc_marshall_mlp": accM_mlp, "acc_marshall_raw_mlp": accMR_mlp,
+                     "acc_qdial": pt["accuracy"] if pt else None,
+                     "qdial_n_subexp": pt["n_subexp"] if pt else None, "qdial_Q": pt["Q"] if pt else None,
+                     "acc_fusion": res["B2_fusion_mlp"]["accuracy"],
+                     "acc_B0": res["B0_uncut"]["accuracy"]})
+    return rows
 
 
 def run():
-    cfg = QNNConfig(n_A=2, n_B=2, depth=2, n_cuts=2, trainable_coupling=True)
+    from concurrent.futures import ProcessPoolExecutor
+    jobs = [(a, s) for a in ALPHAS for s in SEEDS]
     rows = []
-    for alpha in ALPHAS:
-        for seed in SEEDS:
-            X, y = datasets.synthetic_partition(alpha, 2, 2, 300, seed=seed)
-            Xtr, ytr, Xte, yte = X[:180], y[:180], X[180:], y[180:]
-            tq = train_qnn(cfg, Xtr, ytr, seed=seed, maxiter=60)
-            pre_tr = [prepare(cfg, tq.params, x) for x in Xtr]
-            pre_te = [prepare(cfg, tq.params, x) for x in Xte]
-            cds_tr = [cutting.build_cut(pc) for pc in pre_tr]
-            cds_te = [cutting.build_cut(pc) for pc in pre_te]
-
-            # Q-dial reference curve on the SAME trained circuit
-            from lfqml.models import evaluate_baselines
-            res = evaluate_baselines(tq, Xtr, ytr, Xte, yte)
-            qcurve = res["Qdial"]
-
-            # raw fusion features: the strengthened Marshall+raw variant receives
-            # the same extra inputs the Q-dial gets (reviewer fairness check)
-            Rtr = np.array([cutting.subcircuit_raw_features(pc) for pc in pre_tr])
-            Rte = np.array([cutting.subcircuit_raw_features(pc) for pc in pre_te])
-
-            for T in BUDGETS:
-                Ftr = np.array([term_summands(cd, tq.observables, T) for cd in cds_tr])
-                Fte = np.array([term_summands(cd, tq.observables, T) for cd in cds_te])
-                head = LogisticHead().fit(Ftr, ytr)
-                accM = classification_metrics(yte, head.predict_proba(Fte))["accuracy"]
-                headR = LogisticHead().fit(np.hstack([Ftr, Rtr]), ytr)
-                accMR = classification_metrics(
-                    yte, headR.predict_proba(np.hstack([Fte, Rte])))["accuracy"]
-                accQ = qdial_acc_at_budget(qcurve, T)
-                rows.append({"alpha": alpha, "seed": seed, "budget_T": T,
-                             "acc_marshall": accM, "acc_marshall_raw": accMR,
-                             "acc_qdial": accQ,
-                             "acc_fusion": res["B2_fusion_mlp"]["accuracy"],
-                             "acc_B0": res["B0_uncut"]["accuracy"]})
-            print(f"alpha={alpha:.2f} seed={seed}  " + "  ".join(
-                f"T={r['budget_T']}:M={r['acc_marshall']:.2f}/Q={r['acc_qdial']:.2f}"
-                for r in rows[-len(BUDGETS):]), flush=True)
-        with open(os.path.join(RESULTS, "marshall_results.json"), "w") as f:
-            json.dump(rows, f, indent=2)
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("LFQML_WORKERS", 6))) as ex:
+        for rs in ex.map(one_run, jobs):
+            rows.extend(rs)
+            print(f"alpha={rs[0]['alpha']:.2f} seed={rs[0]['seed']}  " + "  ".join(
+                f"T={r['budget_T']}:M={r['acc_marshall']:.2f}/Mmlp={r['acc_marshall_raw_mlp']:.2f}/Q={r['acc_qdial']:.2f}"
+                for r in rs), flush=True)
+    with open(os.path.join(RESULTS, "marshall_results.json"), "w") as f:
+        json.dump(rows, f, indent=2)
 
     print("\n=== means over seeds (per alpha, budget) ===")
     for a in ALPHAS:
         for T in BUDGETS:
             rs = [r for r in rows if r["alpha"] == a and r["budget_T"] == T]
-            print(f"alpha={a:.2f} T={T:2d}: marshall={np.mean([r['acc_marshall'] for r in rs]):.3f} "
-                  f"qdial={np.mean([r['acc_qdial'] for r in rs]):.3f} "
-                  f"fusion={np.mean([r['acc_fusion'] for r in rs]):.3f}")
+            m = lambda k: np.mean([r[k] for r in rs])
+            print(f"alpha={a:.2f} T={T:2d}: marshall={m('acc_marshall'):.3f} +raw={m('acc_marshall_raw'):.3f} "
+                  f"mlp={m('acc_marshall_mlp'):.3f} mlp+raw={m('acc_marshall_raw_mlp'):.3f} "
+                  f"qdial={m('acc_qdial'):.3f} fusion={m('acc_fusion'):.3f}")
     print("DONE -> results/marshall_results.json")
 
 

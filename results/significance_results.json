@@ -1,6 +1,6 @@
 [
   {
-    "comparison": "bench/moons: fusion - B0",
+    "comparison": "bench/moons: frozen fusion (S1) - B0",
     "n_pairs": 10,
     "mean_gap": 0.0022222222222222144,
     "ci95": [
@@ -17,7 +17,7 @@
     "verdict": "inconclusive"
   },
   {
-    "comparison": "bench/moons: fusion - Kawase",
+    "comparison": "bench/moons: frozen fusion (S1) - sum of frozen features",
     "n_pairs": 10,
     "mean_gap": 0.06666666666666665,
     "ci95": [
@@ -34,7 +34,7 @@
     "verdict": "advantage"
   },
   {
-    "comparison": "bench/circles: fusion - B0",
+    "comparison": "bench/circles: frozen fusion (S1) - B0",
     "n_pairs": 10,
     "mean_gap": -0.00888888888888888,
     "ci95": [
@@ -51,7 +51,7 @@
     "verdict": "equivalent (small significant offset)"
   },
   {
-    "comparison": "bench/circles: fusion - Kawase",
+    "comparison": "bench/circles: frozen fusion (S1) - sum of frozen features",
     "n_pairs": 10,
     "mean_gap": -0.0022222222222222144,
     "ci95": [
@@ -68,7 +68,7 @@
     "verdict": "equivalent"
   },
   {
-    "comparison": "bench/iris: fusion - B0",
+    "comparison": "bench/iris: frozen fusion (S1) - B0",
     "n_pairs": 10,
     "mean_gap": 0.0,
     "ci95": [
@@ -85,7 +85,7 @@
     "verdict": "equivalent"
   },
   {
-    "comparison": "bench/iris: fusion - Kawase",
+    "comparison": "bench/iris: frozen fusion (S1) - sum of frozen features",
     "n_pairs": 10,
     "mean_gap": 0.06333333333333332,
     "ci95": [
@@ -102,7 +102,7 @@
     "verdict": "inconclusive"
   },
   {
-    "comparison": "bench/breast_cancer: fusion - B0",
+    "comparison": "bench/breast_cancer: frozen fusion (S1) - B0",
     "n_pairs": 10,
     "mean_gap": -0.00643274853801169,
     "ci95": [
@@ -119,7 +119,7 @@
     "verdict": "equivalent"
   },
   {
-    "comparison": "bench/breast_cancer: fusion - Kawase",
+    "comparison": "bench/breast_cancer: frozen fusion (S1) - sum of frozen features",
     "n_pairs": 10,
     "mean_gap": 0.2619883040935672,
     "ci95": [
@@ -408,7 +408,7 @@
     "verdict": "equivalent"
   },
   {
-    "comparison": "shots=32: fusion - reconstruction",
+    "comparison": "shots=32: frozen fusion (S1) - reconstruction, Gaussian shot model",
     "n_pairs": 10,
     "mean_gap": 0.1924171539961012,
     "ci95": [
@@ -425,7 +425,7 @@
     "verdict": "advantage"
   },
   {
-    "comparison": "shots=100: fusion - reconstruction",
+    "comparison": "shots=100: frozen fusion (S1) - reconstruction, Gaussian shot model",
     "n_pairs": 10,
     "mean_gap": 0.1572514619883042,
     "ci95": [
@@ -442,7 +442,7 @@
     "verdict": "advantage"
   },
   {
-    "comparison": "shots=1000: fusion - reconstruction",
+    "comparison": "shots=1000: frozen fusion (S1) - reconstruction, Gaussian shot model",
     "n_pairs": 10,
     "mean_gap": 0.028791423001949167,
     "ci95": [

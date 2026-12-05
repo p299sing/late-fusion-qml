@@ -1,6 +1,12 @@
 """
 exp_qiskit.py -- G2/G3: validate the pipeline through the REAL qiskit-addon-cutting.
 
+STATUS (December 2026): the overhead in part (2) is the constant that qiskit-addon-cutting reports for
+its decomposition (the product of the per-gate bases), not a measurement, and the shot count
+changes with k.  exp_qiskit_fixed.py measures the variance of the reconstructed estimate at a fixed
+number of shots per subexperiment.  9^k holds for gates cut independently; jointly cut gates need
+(2^(k+1)-1)^2.
+
 (1) Correctness: for random circuits, reconstruction via the real library matches the
     exact statevector expectation (to shot noise).
 (2) Physical overhead scaling: the library's reported sampling overhead is 9^k for

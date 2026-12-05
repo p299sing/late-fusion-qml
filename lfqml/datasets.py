@@ -147,6 +147,35 @@ def synthetic_partition(alpha: float, n_A: int = 2, n_B: int = 2,
     return _scale_to_angles(X), y
 
 
+def synthetic_partition_with_extra(alpha: float, n_A: int = 2, n_B: int = 2, n_samples: int = 300,
+                                   n_extra: int = 2000, coupling_strength: float = 2.0, seed: int = 0):
+    """synthetic_partition(...) plus `n_extra` further points of the SAME task.
+
+    Returns (X, y, X_extra, y_extra).  (X, y) is bit-identical to synthetic_partition's
+    output.  The extra points come from the same input distribution (an independent random
+    stream) and are labelled and angle-scaled with the maps fitted on the original sample:
+    the same w_A, w_B, the same standardisation constants of u and v, and the same min-max
+    scaling.  They are a large held-out set for a model trained on (X, y); because the scaling
+    was fitted on the original sample, a few of them fall marginally outside [-pi/2, pi/2].
+    """
+    rng = np.random.default_rng(seed)
+    n = n_A + n_B
+    X = rng.uniform(-1.0, 1.0, size=(n_samples, n))
+    wA = rng.standard_normal(n_A)
+    wB = rng.standard_normal(n_B)
+    u0, v0 = X[:, :n_A] @ wA, X[:, n_A:] @ wB
+    mu_u, sd_u, mu_v, sd_v = u0.mean(), u0.std() + 1e-9, v0.mean(), v0.std() + 1e-9
+
+    def label(Z):
+        u = (Z[:, :n_A] @ wA - mu_u) / sd_u
+        v = (Z[:, n_A:] @ wB - mu_v) / sd_v
+        return ((1 - alpha) * (u + v) + alpha * (coupling_strength * u * v) > 0).astype(int)
+
+    scaler = MinMaxScaler(feature_range=(-ANGLE, ANGLE)).fit(X)
+    Xe = np.random.default_rng([seed, 977]).uniform(-1.0, 1.0, size=(n_extra, n))
+    return scaler.transform(X), label(X), scaler.transform(Xe), label(Xe)
+
+
 def moons(n_samples: int = 300, noise: float = 0.15, seed: int = 0):
     X, y = make_moons(n_samples=n_samples, noise=noise, random_state=seed)
     return _scale_to_angles(X), y

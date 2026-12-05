@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 *.log
 .ipynb_checkpoints/
+
+# lock files written by experiments that append to a shared result file
+results/*.lock

@@ -1,6 +1,13 @@
 """
 exp_trainability.py -- G8: subcircuits dodge barren plateaus (a fusion advantage).
 
+STATUS (December 2026): the probe is a depth-20 RY + CZ-ring circuit, not the circuits trained in the
+paper, and it stops at 10 qubits.  exp_trainability_wide.py extends it to 16 qubits and measures the
+paper's own circuits: the decay flattens beyond 10 qubits, the paper's shallow circuits decay as a
+power law, and a half-width subcircuit has 1.25-1.37 times the gradient variance of the coupled
+circuit.  The revised manuscript claims neither a barren plateau nor a trainability advantage from
+these data.
+
 Barren plateaus: for a random hardware-efficient ansatz, the variance of a cost
 gradient decays EXPONENTIALLY with the number of qubits [McClean et al. 2018].
 Circuit cutting runs each subcircuit on HALF the qubits, so each subcircuit's

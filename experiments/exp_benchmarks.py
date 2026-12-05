@@ -1,6 +1,12 @@
 """
 exp_benchmarks.py -- does the primary finding hold on standard QML datasets?
 
+STATUS (December 2026): the fusion column of this script (acc_B2_mlp) is FROZEN fusion (S1): a head
+fitted on the local features of the trained coupled circuit with the coupling removed.  Its Kawase
+column (acc_B6) is a logistic regression on the unweighted sum of those frozen features.  Neither is
+uncoupled fusion (S2) or a model trained through the sum.  The benchmark table of the revised
+manuscript uses exp_benchmarks_uncoupled.py, which trains both on the same data, splits and seeds.
+
 Runs the full baseline ladder on moons / circles / iris / breast-cancer and asks:
 does nonlinear late fusion (B2 MLP) match full reconstruction (B1) at linear cost,
 and where does the Q-dial knee sit?

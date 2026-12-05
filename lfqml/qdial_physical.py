@@ -188,6 +188,80 @@ def _group_values_from_pub(data_pub, cog) -> np.ndarray:
     return vals
 
 
+def _branch_states(qc_sub: QuantumCircuit):
+    """Branch the statevector of one subexperiment at every QPD mid-circuit measurement.
+
+    Returns (branches, clbit_to_qubit): branches is a list of (sign, unnormalised Statevector)
+    whose squared norms are the branch probabilities and whose sign is (-1)^{QPD parity};
+    clbit_to_qubit maps the position in `observable_measurements` to the measured qubit.
+    """
+    n = qc_sub.num_qubits
+    branches = [(1.0, Statevector.from_int(0, 2 ** n))]
+    clbit_to_qubit = {}
+    for inst in qc_sub.data:
+        op = inst.operation
+        if op.name == "measure":
+            cl = inst.clbits[0]
+            reg, pos = qc_sub.find_bit(cl).registers[0]
+            q = qc_sub.find_bit(inst.qubits[0]).index
+            if reg.name == "qpd_measurements":
+                new = []
+                for sgn, sv in branches:
+                    t = sv.data.reshape([2] * n)
+                    ax = n - 1 - q
+                    t0 = t.copy(); t1 = t.copy()
+                    idx1 = [slice(None)] * n; idx1[ax] = 1
+                    idx0 = [slice(None)] * n; idx0[ax] = 0
+                    t0[tuple(idx1)] = 0.0
+                    t1[tuple(idx0)] = 0.0
+                    new.append((sgn, Statevector(t0.reshape(-1))))
+                    new.append((-sgn, Statevector(t1.reshape(-1))))
+                branches = new
+            elif reg.name == "observable_measurements":
+                clbit_to_qubit[pos] = q
+            else:                                        # pragma: no cover
+                raise ValueError(f"unexpected classical register {reg.name}")
+        elif op.name in ("barrier", "delay"):
+            continue
+        elif op.name == "reset":                         # pragma: no cover
+            raise NotImplementedError("qubit re-use (reset) not supported here")
+        else:
+            qargs = [qc_sub.find_bit(qb).index for qb in inst.qubits]
+            branches = [(sgn, sv.evolve(op, qargs=qargs)) for sgn, sv in branches]
+    return branches, clbit_to_qubit
+
+
+def subexperiment_distribution(qc_sub: QuantumCircuit):
+    """Exact outcome distribution of one subexperiment circuit.
+
+    Returns (p, clbit_to_qubit) with p of shape (2, 2^n): p[0, b] is the probability of an even
+    QPD parity (sign +1) together with computational-basis outcome b of the final measurement
+    (qiskit little-endian index: bit q of b is qubit q), p[1, b] the same for odd parity.
+    One shot of the circuit is one draw from p, so finite-shot data can be simulated exactly
+    (including the correlations between observables read from the same shots) without a sampler.
+    Valid when the measured observables are diagonal (Z-type), as in this paper.
+    """
+    branches, clbit_to_qubit = _branch_states(qc_sub)
+    p = np.zeros((2, 2 ** qc_sub.num_qubits))
+    for sgn, sv in branches:
+        p[0 if sgn > 0 else 1] += np.abs(sv.data) ** 2
+    return p, clbit_to_qubit
+
+
+def outcome_values(cog, clbit_to_qubit: dict, n: int) -> np.ndarray:
+    """(n_masks, 2, 2^n) value sign * Z-product of each Pauli bitmask of a commuting group on
+    every outcome (sign, b) of subexperiment_distribution."""
+    b = np.arange(2 ** n)
+    vals = np.zeros((len(cog.pauli_bitmasks), 2, 2 ** n))
+    for m, mask in enumerate(cog.pauli_bitmasks):
+        z = np.ones(2 ** n)
+        for j in range(int(mask).bit_length()):
+            if (int(mask) >> j) & 1:
+                z = z * (1.0 - 2.0 * ((b >> clbit_to_qubit[j]) & 1))
+        vals[m, 0], vals[m, 1] = z, -z
+    return vals
+
+
 def _group_values_exact(qc_sub: QuantumCircuit, cog) -> np.ndarray:
     """Exact (infinite-shot) value of a subexperiment: E[(-1)^{qpd parity} * O_meas].
 
@@ -432,6 +506,30 @@ def qdial_physical_features(terms: PhysicalTerms, Q: float) -> dict:
 # --------------------------------------------------------------------------- #
 # 4. Batched evaluation for a trained model (parametric subexperiments)
 # --------------------------------------------------------------------------- #
+def outcome_tables_from(subexperiments: dict, subobservables: dict) -> dict:
+    """Exact outcome distributions of all subexperiments, for simulating shots without a sampler.
+
+    Returns {label: (P, V)}: P[i] (n_terms, 2 * 2^n_reg) is the outcome distribution of term i's
+    subexperiment on register `label` (subexperiment_distribution, flattened) and
+    V (n_obs, 2 * 2^n_reg) the value of each observable's factor on every outcome, so that
+    P @ V.T is the matrix of exact subexperiment expectation values E[label].  Requires one
+    commuting group per register (true for Z-type readout observables).
+    """
+    out = {}
+    for label, circs in subexperiments.items():
+        so = ObservableCollection(subobservables[label])
+        assert len(so.groups) == 1, "outcome_tables needs a single measurement basis per register"
+        cog = so.groups[0]
+        P, c2q = [], None
+        for qc in circs:
+            p, c2q = subexperiment_distribution(qc)
+            P.append(p.reshape(-1))
+        vals = outcome_values(cog, c2q, circs[0].num_qubits).reshape(len(cog.pauli_bitmasks), -1)
+        V = np.array([np.mean([vals[nn] for (_, nn) in so.lookup[sub]], axis=0) for sub in subobservables[label]])
+        out[label] = (np.array(P), V)
+    return out
+
+
 class PhysicalCutter:
     """Cut a trained lfqml model ONCE (the decomposition depends only on phi), then
     bind the encoding angles of each input into the library's subexperiments.
@@ -469,6 +567,11 @@ class PhysicalCutter:
         return evaluate_subexperiments(self._bound(x), self.coefficients, self.pp.subobservables,
                                        estimator=estimator, shots=shots, seed=seed,
                                        observables=self.obs_labels)
+
+    def outcome_tables(self, x) -> dict:
+        """outcome_tables_from(...) for the subexperiments of input x: {label: (P, V)} with
+        P @ V.T equal to PhysicalTerms.E[label] of terms(x, "exact")."""
+        return outcome_tables_from(self._bound(x), self.pp.subobservables)
 
     def term_matrix(self, X, estimator="exact", shots=4000, seed=None) -> np.ndarray:
         """(n_samples, n_terms, n_obs) term values for every input."""

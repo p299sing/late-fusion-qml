@@ -1,14 +1,28 @@
 """
-analyze_significance.py -- paired per-seed statistics for every headline comparison
-(reviewer W4). Pure analysis over existing results/*.json; no retraining.
+analyze_significance.py -- paired per-seed statistics for the fixed-budget studies.
+Pure analysis over existing results/*.json; no retraining.
 
 For each comparison we report the paired mean gap, a bootstrap 95% CI on the
-paired gap, a two-sided Wilcoxon signed-rank p-value (exact for small n), and a
-TOST equivalence verdict at a PREDEFINED margin DELTA=0.02 accuracy (QMI revision,
-reviewer R3-W5: "without a predefined equivalence margin the evidence establishes
-closeness, not equivalence").
+paired gap, a two-sided Wilcoxon signed-rank p-value (scipy's default method: exact
+only for small samples without ties or zero differences), and a TOST equivalence
+verdict at the fixed margin DELTA=0.02 accuracy.  The margin is a convention of the
+paper, not a preregistered one; the stored 90% and 95% CIs give the verdict at any
+other margin.
 Note the epistemics: for "A matches B" claims the relevant evidence is a tight
 CI around zero; for "A beats B" claims it is a CI excluding zero / small p.
+
+What the rows compare (December 2026 audit):
+  bench/*          acc_B2_mlp of bench_results.json is FROZEN fusion (S1): a head fitted on the
+                   local features of the trained coupled circuit, and acc_B6 is a logistic
+                   regression on the unweighted sum of those frozen features.  Neither is
+                   uncoupled fusion (S2) or the end-to-end Kawase sum; for those on the same
+                   datasets see exp_benchmarks_uncoupled.py / analyze_controls.py.
+  shots=*          frozen fusion with Gaussian shot noise added to exact features
+                   (exp_shots.py); the sampled-circuit study of uncoupled fusion is
+                   exp_shots_sampled.py / analyze_controls.py.
+  independent/*, faithful/*, multiclass/*   uncoupled fusion (S2) under fixed iteration budgets.
+  marshall/*       dial with an MLP head against learned truncation with a logistic head; the
+                   matched-head comparison is in analyze_controls.py.
 
 Outputs: results/significance_results.json (+ printed table)
 Run:  python -m experiments.analyze_significance
@@ -20,7 +34,7 @@ from scipy.stats import wilcoxon
 
 RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
 OUT = os.path.join(RESULTS, "significance_results.json")
-DELTA = 0.02   # predefined equivalence margin (accuracy); TOST at alpha=0.05 via the 90% CI
+DELTA = 0.02   # fixed equivalence margin (accuracy); TOST at alpha=0.05 via the 90% CI
 
 
 def _load(name):
@@ -38,7 +52,7 @@ def paired(a, b, label):
         p = 1.0
     else:
         p = float(wilcoxon(a, b, zero_method="wilcox").pvalue)
-    # --- predefined equivalence margin (reviewer request) ---
+    # --- equivalence at the fixed margin ---
     # TOST at alpha=0.05 <=> the 90% bootstrap CI of the paired gap lies inside [-DELTA, +DELTA].
     lo90, hi90 = np.percentile(boots, [5.0, 95.0])
     equivalent = bool(lo90 > -DELTA and hi90 < DELTA)
@@ -68,9 +82,9 @@ def run():
     for ds in ["moons", "circles", "iris", "breast_cancer"]:
         f = lambda r, ds=ds: r["dataset"] == ds
         out.append(paired(by_seed(bench, "acc_B2_mlp", f), by_seed(bench, "acc_B0", f),
-                          f"bench/{ds}: fusion - B0"))
+                          f"bench/{ds}: frozen fusion (S1) - B0"))
         out.append(paired(by_seed(bench, "acc_B2_mlp", f), by_seed(bench, "acc_B6", f),
-                          f"bench/{ds}: fusion - Kawase"))
+                          f"bench/{ds}: frozen fusion (S1) - sum of frozen features"))
 
     ind = _load("independent_results.json")
     for a in [0.25, 0.5, 0.75, 1.0]:
@@ -102,7 +116,7 @@ def run():
     for s in [32, 100, 1000]:
         f = lambda r, s=s: r["shots"] == s
         out.append(paired(by_seed(shots, "acc_fusion", f), by_seed(shots, "acc_recon", f),
-                          f"shots={s}: fusion - reconstruction"))
+                          f"shots={s}: frozen fusion (S1) - reconstruction, Gaussian shot model"))
 
     mar = _load("marshall_results.json")
     for T in [1, 2, 4, 8, 16]:

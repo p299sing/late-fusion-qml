@@ -18,8 +18,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, "results")
-OUT = os.path.join(HERE, "paper", "figures")
+# The result files live in the code repository and the figures in the paper repository; when the
+# two are checked out separately, point the script at them:
+#   LFQML_RESULTS_DIR=/path/to/late-fusion-qml/results LFQML_PAPER_DIR=/path/to/late-fusion-paper/paper
+RES = os.environ.get("LFQML_RESULTS_DIR", os.path.join(HERE, "results"))
+PAPER_DIR = os.environ.get("LFQML_PAPER_DIR", os.path.join(HERE, "paper"))
+OUT = os.path.join(PAPER_DIR, "figures")
 os.makedirs(OUT, exist_ok=True)
 
 # ---- global style (edit here) --------------------------------------------- #
@@ -34,7 +38,7 @@ STYLE = {
 }
 JOURNAL = ("--journal" in sys.argv) or os.environ.get("LFQML_FIG_MODE", "").lower() == "journal"
 if JOURNAL:
-    OUT = os.path.join(HERE, "paper", "figures_qmi"); os.makedirs(OUT, exist_ok=True)
+    OUT = os.path.join(PAPER_DIR, "figures_qmi"); os.makedirs(OUT, exist_ok=True)
     STYLE["fontsize"] = 9
 W1 = 3.6 if JOURNAL else 3.4      # single-plot figure width (in); journal: included at natural size
 H1 = 2.45                         # uniform single-plot height in journal mode
@@ -126,20 +130,29 @@ def fig_shot_robustness():
 
 
 def fig_regime_boundary():
-    rows = _load("quantum_results.json")
-    for r in rows:                       # group seeds by rounded entanglement so each
-        r["data_entanglement"] = round(r["data_entanglement"], 3)   # point is a 10-seed mean
-    xs, ff, sf = _agg(rows, "data_entanglement", "acc_fusion")
-    _, jj, sj = _agg(rows, "data_entanglement", "acc_joint")
-    o = np.argsort(xs)
-    fig, ax = plt.subplots(figsize=_fs(1.95))
-    ax.errorbar(xs[o], ff[o], yerr=sf[o], marker="s", color=STYLE["fusion_color"],
-                label="late fusion (local)", capsize=2, ms=4)
-    ax.errorbar(xs[o], jj[o], yerr=sj[o], marker="^", color=STYLE["recon_color"],
-                label="joint / reconstruction", capsize=2, ms=4)
+    """Entangled-data boundary at several shot budgets (exp_quantum_shots.py)."""
+    d = _load("quantum_shots_results.json")
+    rows = d["rows"] if isinstance(d, dict) else d
+    for r in rows:
+        r["theta"] = round(r["theta"], 4)
+    fig, ax = plt.subplots(figsize=_fs(2.15))
+    styles = [(25, ":", "v", "25 shots"), (400, "-", "s", "400 shots"), (6400, "--", "D", "6400 shots"), (None, "-.", "o", "exact")]
+    blues = ["#85c1e9", STYLE["fusion_color"], "#1b4f72", "#17202a"]
+    for (shots, ls, mk, lab), c in zip(styles, blues):
+        xs, ff, sf = _agg([r for r in rows if r["shots"] == shots], "theta", "acc_fusion")
+        ax.plot(xs, ff, ls=ls, marker=mk, color=c, ms=3.5, lw=1.2, label="fusion, " + lab)
+    xs, jj, sj = _agg([r for r in rows if r["shots"] == 400], "theta", "acc_joint")
+    ax.plot(xs, jj, marker="^", color=STYLE["recon_color"], ms=4, lw=1.2, label="joint readout")
     ax.axhline(0.5, ls=":", color="k", lw=0.8)
-    ax.set_xlabel("data entanglement across cut (bits)"); ax.set_ylabel("accuracy")
-    ax.legend(); _save(fig, "regime_boundary")
+    ax.set_xlabel(r"state angle $\theta$ (rad)"); ax.set_ylabel("accuracy")
+    # top axis: data entanglement across the cut in bits at the sampled angles
+    ent = {t: np.mean([r["data_entanglement"] for r in rows if r["theta"] == t]) for t in xs}
+    top = ax.secondary_xaxis("top")
+    ticks = [t for t in xs if t != xs[-2]]                 # theta = 0.76 (0.998 bits) is too close to pi/4 to label
+    top.set_xticks(ticks); top.set_xticklabels([f"{abs(ent[t]):.2f}".replace("0.", ".") if ent[t] < 0.995 else "1" for t in ticks])
+    top.set_xlabel("data entanglement (bits)"); top.tick_params(labelsize=STYLE["fontsize"] - 2)
+    ax.spines["top"].set_visible(True)
+    ax.legend(fontsize=SMALL - 0.5, loc="lower left", handlelength=2.2); _save(fig, "regime_boundary")
 
 
 def fig_trainability():
@@ -234,122 +247,132 @@ def fig_scale_qubits():
 
 
 def fig_overhead_panel():
-    """(a) cost crossover on our simulator + (b) real qiskit-addon-cutting 9^k, one figure*."""
-    fig, (ax1, ax3) = plt.subplots(1, 2, figsize=_fsp(2.4, 2.3))
+    """(a) cost crossover in the physical convention + (b) qiskit-addon-cutting at fixed shots."""
+    fig, (ax1, ax3) = plt.subplots(1, 2, figsize=_fsp(2.9, 2.3), layout="constrained")
+    fig.get_layout_engine().set(wspace=0.06)
     rows = _load("scaling_results.json")
-    ks, rec, _ = _agg(rows, "n_cuts", "recon_overhead")
-    _, fus, _ = _agg(rows, "n_cuts", "fusion_overhead")
+    ks = np.array(sorted(set(r["n_cuts"] for r in rows)))
+    # scaling_results stores gamma_S^{2k} (operator-Schmidt 1-norm, squared); the physical sampling
+    # overhead of an R_ZZ cut is kappa^2 with kappa = gamma_S^2 / 2 - 1 = 1 + 2|sin phi|, exactly
+    rec = [np.mean([(r["recon_overhead"] ** (1.0 / k) / 2 - 1) ** (2 * k) for r in rows if r["n_cuts"] == k]) for k in ks]
     _, a0, _ = _agg(rows, "n_cuts", "acc_B0")
     _, a2, _ = _agg(rows, "n_cuts", "acc_B2_mlp")
-    ax1.plot(ks, rec, "o-", color=STYLE["recon_color"], label="reconstruction")
-    ax1.plot(ks, fus, "s-", color=STYLE["fusion_color"], label="late fusion")
+    ax1.plot(ks, rec, "o-", color=STYLE["recon_color"], label=r"reconstruction $\kappa^{2k}$")
+    ax1.plot(ks, 9.0 ** ks, ":", color=STYLE["recon_color"], lw=0.9, label="worst case $9^k$")
+    ax1.plot(ks, np.ones(len(ks)), "s-", color=STYLE["fusion_color"], label="late fusion")
     ax1.set_yscale("log"); ax1.set_xlabel("number of cuts $k$")
     ax1.set_ylabel("sampling overhead"); ax1.set_xticks(ks); ax1.set_title("(a) cost crossover")
     ax2 = ax1.twinx()
-    ax2.plot(ks, a0, "^--", color=STYLE["gray"], lw=1, label="acc (recon)")
-    ax2.plot(ks, a2, "v--", color=STYLE["accent"], lw=1, label="acc (fusion)")
+    ax2.plot(ks, a0, "^--", color=STYLE["gray"], lw=1, label="acc (coupled)")
+    ax2.plot(ks, a2, "v--", color=STYLE["accent"], lw=1, label="acc (frozen fusion)")
     ax2.set_ylabel("accuracy"); ax2.set_ylim(0, 1.05); ax2.spines["top"].set_visible(False)
     lines = ax1.get_lines() + ax2.get_lines()
-    ax1.legend(lines, [l.get_label() for l in lines], fontsize=SMALL, loc="upper center", bbox_to_anchor=(0.5, -0.26), ncol=2 if JOURNAL else 4, frameon=False)
-    rows = _load("qiskit_results.json")
-    ks = [r["n_cuts"] for r in rows]
-    ax3.semilogy(ks, [r["real_overhead"] for r in rows], "o-", color=STYLE["recon_color"],
-                 label="real overhead")
-    ax3.semilogy(ks, [9 ** k for k in ks], ":", color="k", lw=0.8, label="$9^k$")
-    ax3.set_xlabel("number of cuts $k$"); ax3.set_ylabel("physical overhead $\\gamma^2$")
-    ax3.set_xticks(ks); ax3.legend(loc="lower right")
-    ax3.set_title("(b) qiskit-addon-cutting: overhead $= 9^k$")
-    _save(fig, "overhead_panel", w_pad=3.5 if JOURNAL else None)
+    ax1.legend(lines, [l.get_label() for l in lines], fontsize=SMALL, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2 if JOURNAL else 3, frameon=False,
+               columnspacing=1.0, handletextpad=0.5)
+    rows = _load("qiskit_fixed_results.json")
+    ks = sorted(set(r["n_cuts"] for r in rows))
+    per = {k: np.concatenate([r["overhead_measured"] for r in rows if r["n_cuts"] == k]) for k in ks}
+    mean = np.array([per[k].mean() for k in ks])
+    lo = np.array([per[k].min() for k in ks]); hi = np.array([per[k].max() for k in ks])
+    ax3.errorbar(ks, mean, yerr=[mean - lo, hi - mean], fmt="o-", color=STYLE["recon_color"], capsize=2, ms=4,
+                 label="measured (mean, range)")
+    ax3.semilogy(ks, [9 ** k for k in ks], ":", color="k", lw=0.8, label="reported $9^k$")
+    ax3.set_yscale("log")
+    ax3.set_xlabel("number of cuts $k$"); ax3.set_ylabel("variance inflation")
+    ax3.set_xticks(ks); ax3.legend(loc="lower right", fontsize=SMALL, frameon=False)
+    ax3.set_title("(b) library check, fixed shots")
+    _save(fig, "overhead_panel", tight=False)
 
 
 def fig_noise_panel():
-    """(a) finite-shot robustness + (b) device-noise error, one figure*."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=_fsp(2.2, 1.72))
-    rows = _load("shots_results.json")
-    xs, rec, _ = _agg(rows, "shots", "acc_recon")
-    _, fus, _ = _agg(rows, "shots", "acc_fusion")
-    ax1.plot(xs, rec, "o-", color=STYLE["recon_color"], label="reconstruction ($\\gamma^2$ noise)")
-    ax1.plot(xs, fus, "s-", color=STYLE["fusion_color"], label="late fusion")
-    ax1.set_xscale("log"); ax1.set_xlabel("shots per expectation"); ax1.set_ylabel("accuracy")
-    ax1.legend(); ax1.set_title("(a) finite shots")
-    rows = [r for r in _load("noise_results.json")
-            if r.get("noise", "depolarizing") == "depolarizing"]
-    ks = [r["n_cuts"] for r in rows]
-    ax2.plot(ks, [r["recon_noise_err"] for r in rows], "o-", color=STYLE["recon_color"],
-             label="reconstruction")
-    ax2.plot(ks, [r["fusion_noise_err"] for r in rows], "s-", color=STYLE["fusion_color"],
-             label="fusion feature")
-    ax2.set_xlabel("number of cuts $k$"); ax2.set_ylabel(r"$|\hat O-O|$ device noise")
-    ax2.set_xticks(ks); ax2.set_ylim(0, None); ax2.legend(); ax2.set_title("(b) device noise")
-    _save(fig, "noise_panel", w_pad=2.5 if JOURNAL else None)
+    """(a) sampled finite-shot study at equal total shots + (b) simulated device noise with matched controls."""
+    # journal size: the panels are narrow, so the legends sit below the axes instead of on the data
+    if JOURNAL:
+        w, h = _fsp(2.2, 1.72)
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(w, h + 0.75), layout="constrained")
+        fig.get_layout_engine().set(wspace=0.08)
+        below = dict(loc="upper center", bbox_to_anchor=(0.5, -0.30), frameon=False)
+    else:
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=_fsp(2.2, 1.72))
+        below = None
+    d = _load("shots_sampled_results.json")
+    rows = d["rows"]
+    tot = [r for r in rows if r["mode"] == "total"]
+    xs, fus, _ = _agg(tot, "level", "acc_S2_exact")
+    _, rec, _ = _agg(tot, "level", "acc_recon_exact")
+    per = [dict(r, total=r["recon_shots_total"]) for r in rows if r["mode"] == "per_circuit"]
+    xp, recp, _ = _agg(per, "total", "acc_recon_exact")
+    ax1.plot(xs, fus, "s-", color=STYLE["fusion_color"], ms=3.5, label="uncoupled fusion")
+    ax1.plot(xs, rec, "o-", color=STYLE["recon_color"], ms=3.5, label="reconstruction (sampled terms)")
+    ax1.plot(xp, recp, "^--", color=STYLE["recon_color"], ms=3.5, lw=1, label="reconstruction (all 72 circuits)")
+    ax1.set_xscale("log"); ax1.set_xlabel("total shots per input"); ax1.set_ylabel("accuracy")
+    ax1.legend(fontsize=SMALL - 0.5, **(below or dict(loc="lower right"))); ax1.set_title("(a) finite shots")
+    rows = [r for r in _load("noise_matched_results.json") if r["noise"] == "depolarizing"]
+    ks = sorted(set(r["n_cuts"] for r in rows))
+    for key, lab, mk, ls, c in [("err_recon_noisy", "reconstruction", "o", "-", STYLE["recon_color"]),
+                                ("err_uncut_noisy", "uncut circuit", "^", "--", STYLE["gray"]),
+                                ("err_fusion_noisy", "fusion feature", "s", "-", STYLE["fusion_color"]),
+                                ("err_recon_ideal", "reconstruction, ideal sampler", "x", ":", STYLE["recon_color"])]:
+        ax2.plot(ks, [np.mean([r[key] for r in rows if r["n_cuts"] == k]) for k in ks], marker=mk, ls=ls, color=c, ms=4, lw=1.2, label=lab)
+    ax2.set_xlabel("number of cuts $k$"); ax2.set_ylabel(r"$|\hat O-O|$")
+    ax2.set_xticks(ks); ax2.set_ylim(0, 0.1); ax2.set_title("(b) simulated device noise")
+    ax2.legend(fontsize=SMALL - 0.5, **(below or dict(loc="center right", bbox_to_anchor=(1.0, 0.38))))
+    _save(fig, "noise_panel", tight=not JOURNAL)
 
 
 def fig_scaling_panel():
-    """(a) scale-up frontier + (b) coupling-depth sweep + (c) TFIM S_A(g), one figure*."""
+    """(a) width scaling with converged models + (b) coupling-depth sweep + (c) TFIM S_A(g), one figure*."""
     # This panel is placed at 0.90\textwidth, so everything here renders at 0.9x:
     # AXLBL 6.5 -> 5.9pt, ticks 6.0 -> 5.4pt, legend 5.0 -> 4.5pt on paper.
     # Keep AXLBL > tick size so the hierarchy reads correctly.
     AXLBL, TICKLBL, LEGSZ = STYLE["fontsize"], STYLE["fontsize"] - 0.5, SMALL
+    # (a) is a stacked pair on a shared x axis: reconstruction overhead (top) and accuracy (bottom)
     if JOURNAL:   # (a) spans the text width; (b) and (c) share the second row at equal size
-        fig = plt.figure(figsize=(WP, 4.4))
-        gs = fig.add_gridspec(2, 2, height_ratios=[1.15, 1], hspace=0.55, wspace=0.85)
-        ax1 = fig.add_subplot(gs[0, :]); ax2 = fig.add_subplot(gs[1, 0]); ax4 = fig.add_subplot(gs[1, 1])
+        fig = plt.figure(figsize=(WP, 4.6), layout="constrained")
+        gs = fig.add_gridspec(2, 2, height_ratios=[1.45, 1])
+        gsa = gs[0, :].subgridspec(2, 1, height_ratios=[1, 1.5])
+        ax2 = fig.add_subplot(gs[1, 0]); ax4 = fig.add_subplot(gs[1, 1])
     else:
-        fig, (ax1, ax2, ax4) = plt.subplots(1, 3, figsize=(7.0, 2.2),
-                                            gridspec_kw={"width_ratios": [1.5, 1.2, 1]})
-    rows = _load("scaleup_results.json")
-    try:   # n=14 exact-reference extension (exp_scaleup14): one aggregated point at k=7
-        try:
-            n14_rows = _load("scaleup_n14_converged.json")   # 150-iteration reference (preferred)
-        except FileNotFoundError:
-            n14_rows = _load("scaleup_n14.json")
-        n14 = [r for r in n14_rows if r["n_cuts"] == 7]
-        if n14:
-            rows.append({"qubits": 14, "n_cuts": 7, "n_seeds": len(n14),
-                         "acc_fusion": float(np.mean([r["acc_fusion"] for r in n14])),
-                         "acc_fusion_std": float(np.std([r["acc_fusion"] for r in n14])),
-                         "acc_B0": float(np.mean([r["acc_B0"] for r in n14])),
-                         "acc_B0_std": float(np.std([r["acc_B0"] for r in n14])),
-                         "recon_overhead_9k": float(9 ** 7)})
-            rows.sort(key=lambda r: (r["n_cuts"], r["qubits"]))
-    except FileNotFoundError:
-        pass
-    ks = [r["n_cuts"] for r in rows]
-    (l_ovr,) = ax1.semilogy(ks, [r["recon_overhead_9k"] for r in rows], ":",
-                            color=STYLE["recon_color"], lw=1, label="recon overhead $9^k$")
-    ax1.axhspan(1e6, 2e10, color=STYLE["recon_color"], alpha=0.08)
-    ax1.text(1.1, 3e9, "reconstruction infeasible", fontsize=SMALL, color=STYLE["recon_color"])
-    ax1.set_xlabel("number of cuts $k$"); ax1.set_ylabel("sampling overhead")
-    ax1.set_ylim(1, 2e10); ax1.set_xticks(sorted(set(ks)))
-    ax1.set_title("(a) fusion at scale")
-    ax1b = ax1.twinx()
-    b0 = [(r["n_cuts"], r["acc_B0"]) for r in rows if r.get("acc_B0") is not None]
-    (l_b0,) = ax1b.plot([k for k, _ in b0], [a for _, a in b0], "^--", color=STYLE["gray"],
-                        lw=1, ms=4, label="uncut model (B0)")
-    err_fu = ax1b.errorbar(ks, [r["acc_fusion"] for r in rows],
-                           yerr=[r["acc_fusion_std"] for r in rows], marker="o", ls="-",
-                           color=STYLE["fusion_color"], ms=4, capsize=2, label="late fusion")
-    for r in rows:
-        if r["n_cuts"] in (6, 7, 8, 10):
-            # k=7, k=8 and k=10 labels go ABOVE their markers (clear of the
-            # lower-right legend); the offset also clears the errorbar cap
-            dy = 9 if r["n_cuts"] in (7, 8, 10) else -11
-            # k=10 sits on the right spine: right-align it so the label does not
-            # spill over the twin (accuracy) axis ticks.
-            last = r["n_cuts"] == max(ks)
-            # white halo: the dotted 9^k overhead curve passes through these labels
-            ax1b.annotate(f"$n{{=}}{r['qubits']}$", (r["n_cuts"], r["acc_fusion"]),
-                          textcoords="offset points", xytext=(3 if last else 0, dy),
-                          fontsize=SMALL, ha="right" if last else "center",
-                          bbox=dict(facecolor="white", edgecolor="none",
-                                    boxstyle="square,pad=0.12", alpha=0.85))
-    ax1b.set_ylabel("accuracy"); ax1b.set_ylim(0.4, 1.05)
-    ax1b.spines["top"].set_visible(False)
-    handles = [l_ovr, l_b0, err_fu]
+        fig = plt.figure(figsize=(7.0, 2.5), layout="constrained")
+        fig.get_layout_engine().set(wspace=0.07)
+        gs = fig.add_gridspec(1, 3, width_ratios=[1.5, 1.2, 1])
+        gsa = gs[0, 0].subgridspec(2, 1, height_ratios=[1, 1.9])
+        ax2 = fig.add_subplot(gs[0, 1]); ax4 = fig.add_subplot(gs[0, 2])
+    ax0 = fig.add_subplot(gsa[0]); ax1 = fig.add_subplot(gsa[1], sharex=ax0)
+    # width scaling with every model converged (exp_scaleup_exact.py): n qubits, k = n/2 cross gates;
+    # accuracies on the 2000 extra test points of each task instance
+    rows = [r for r in _load("scaleup_exact_results.json") if r["block"] == "reference" and r["n_cuts"] == r["qubits"] // 2]
+    ns = sorted(set(r["qubits"] for r in rows))
+    def _ms(key):
+        vals = [[r[key] for r in rows if r["qubits"] == n and key in r] for n in ns]
+        keep = [i for i, v in enumerate(vals) if v]
+        return ([ns[i] for i in keep], np.array([np.mean(vals[i]) for i in keep]),
+                np.array([np.std(vals[i], ddof=1) if len(vals[i]) > 1 else 0.0 for i in keep]))
+    kk = np.array([n // 2 for n in ns], float)
+    ax0.semilogy(ns, 9.0 ** kk, ":", color=STYLE["recon_color"], lw=1.2)
+    ax0.semilogy(ns, (2.0 ** (kk + 1) - 1) ** 2, "-.", color=STYLE["recon_color"], lw=1.2)
+    ax0.axhline(1.0, color=STYLE["fusion_color"], lw=1.2)
+    ax0.text(ns[0], 9.0 ** kk[-1] * 4, "reconstruction, $9^k$", color=STYLE["recon_color"], fontsize=LEGSZ - 1, va="bottom", ha="left")
+    ax0.text(ns[0], 1e2, "joint cut, $(2^{k+1}{-}1)^2$", color=STYLE["recon_color"], fontsize=LEGSZ - 1, va="center", ha="left")
+    ax0.text(ns[-1], 1e2, "fusion, 1", color=STYLE["fusion_color"], fontsize=LEGSZ - 1, va="center", ha="right")
+    ax0.set_ylim(0.2, 9.0 ** kk[-1] * 3e4); ax0.set_yticks([1, 1e4, 1e8])
+    ax0.set_ylabel("overhead"); ax0.set_title("(a) width scaling")
+    plt.setp(ax0.get_xticklabels(), visible=False)
+    xr, mr, sr = _ms("acc_ref_lin_big")
+    err_b0 = ax1.errorbar(xr, mr, yerr=sr, marker="^", ls="--", color=STYLE["gray"], lw=1, ms=4, capsize=2,
+                          label="coupled reference")
+    xf, mf, sf = _ms("acc_fus_big")
+    err_fu = ax1.errorbar(xf, mf, yerr=sf, marker="o", ls="-", color=STYLE["fusion_color"], ms=4, capsize=2,
+                          label="uncoupled fusion")
+    xm, mm, sm = _ms("acc_mlp_big")
+    (l_mlp,) = ax1.plot(xm, mm, marker="D", ls=":", color=STYLE["accent"], ms=3.5, lw=1, label="classical MLP")
+    ax1.set_xlabel("total qubits $n$ (cross gates $k=n/2$)"); ax1.set_ylabel("accuracy")
+    ax1.set_ylim(0.75, 0.95); ax1.set_xticks(ns); ax1.set_xlim(ns[0] - 0.4, ns[-1] + 0.4)
+    handles = [err_b0, err_fu, l_mlp]
     if JOURNAL:
-        ax1.legend(handles, [h.get_label() for h in handles], fontsize=LEGSZ, loc="lower right", ncol=1, frameon=True, framealpha=0.9, edgecolor="none")
+        ax1.legend(handles, [h.get_label() for h in handles], fontsize=LEGSZ, loc="lower left", ncol=3, frameon=False)
     else:
-        ax1.legend(handles, [h.get_label() for h in handles], fontsize=LEGSZ, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2, frameon=False, columnspacing=0.8, handletextpad=0.4)
+        ax1.legend(handles, [h.get_label() for h in handles], fontsize=LEGSZ - 1, loc="upper center", bbox_to_anchor=(0.5, -0.42), ncol=2, frameon=False, columnspacing=0.8, handletextpad=0.4)
     rows = _load("multilayer_results.json")
     Ls = [r["layers"] for r in rows]
     ax2.plot(Ls, [r["cut_entropy"] for r in rows], "o-", color="#8e44ad", label="cut entropy")
@@ -361,18 +384,19 @@ def fig_scaling_panel():
     ax3.set_ylabel(r"$|\langle Z_aZ_b\rangle-\langle Z_a\rangle\langle Z_b\rangle|$")
     ax3.spines["top"].set_visible(False)
     lines = ax2.get_lines() + ax3.get_lines()
-    ax2.legend(lines, [l.get_label() for l in lines], fontsize=SMALL, loc="upper center", bbox_to_anchor=(0.5, -0.30 if not JOURNAL else -0.32), ncol=1, frameon=False)
+    ax2.legend(lines, [l.get_label() for l in lines], fontsize=SMALL, loc="upper center", bbox_to_anchor=(0.5, -0.34), ncol=1, frameon=False)
     d = _load("tfim_results.json")
     curve = d["entropy_curve"]
     ax4.plot(curve["g"], curve["S_A"], "-", color="#8e44ad", lw=1)
     ax4.axvline(1.0, ls=":", color="k", lw=0.6)
     ax4.set_xlabel("$g$"); ax4.set_ylabel("$S_A$ (bits)")
     ax4.set_title("(c) TFIM diagnostic")
-    for _ax in (ax1, ax1b, ax2, ax3, ax4):
+    for _ax in (ax0, ax1, ax2, ax3, ax4):
         _ax.xaxis.label.set_size(AXLBL)
         _ax.yaxis.label.set_size(AXLBL)
         _ax.tick_params(labelsize=TICKLBL)
-    _save(fig, "scaling_panel")
+    fig.align_ylabels([ax0, ax1])
+    _save(fig, "scaling_panel", tight=False)
 
 
 def fig_scaleup():

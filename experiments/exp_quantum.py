@@ -33,8 +33,9 @@ from lfqml.metrics import classification_metrics
 RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
 os.makedirs(RESULTS, exist_ok=True)
 
-# denser sampling near the transition; stronger local noise so fusion degrades
-# GRADUALLY as marginals lose reliability (more convincing than a step).
+# denser sampling near the transition, with local R_Y noise of 0.6 rad.  With exact features the
+# label is readable from <Z_b> = +-cos(2 theta) at every theta < pi/4, so the gradual loss of the
+# local head on this curve is set by the shot budget (see exp_quantum_shots.py), not by the task.
 THETAS = [0.0, 0.2, 0.4, 0.55, 0.65, 0.72, 0.76, np.pi / 4]   # 0 -> pi/4
 SEEDS = list(range(10))
 N = 400

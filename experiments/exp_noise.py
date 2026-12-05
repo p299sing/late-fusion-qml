@@ -1,6 +1,13 @@
 """
 exp_noise.py -- G5: reconstruction accumulates DEVICE noise across cuts; fusion does not.
 
+STATUS (December 2026): superseded by exp_noise_matched.py.  Here reconstruction is sampled under the
+noise model (readout error and shot noise included) while the fusion probe is evaluated with Aer's
+EstimatorV2, which applies neither readout error nor shot noise, so the two errors are not
+comparable.  With matched execution the reconstructed value, the uncut circuit and the fusion
+feature carry the same error (results/noise_matched_results.json); the claim in the title line
+above is not supported, and the revised manuscript does not make it.
+
 Under a depolarizing + readout Aer noise model, reconstruction combines exponentially many
 noisy subexperiments with signed coefficients, so its error grows with the number of cuts.
 A late-fusion feature is a single subcircuit measurement whose device-noise error is FIXED

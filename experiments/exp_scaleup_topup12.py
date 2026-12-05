@@ -1,6 +1,8 @@
 """
 exp_scaleup_topup12.py -- top up the n=12 scale-up rows from 3 to 5 seeds.
 
+STATUS (December 2026): superseded by exp_scaleup_exact.py; see the note in exp_scaleup.py.
+
 Replicates exp_scaleup's exact per-(k, seed) computation (same data, init, and
 maxiter, so seeds 0-2 reproduce the existing rows) with seeds 0..4, parallelized
 over k. Writes to a SIDE file so the concurrently running exp_scaleup (n=20) is

@@ -2,6 +2,9 @@
 exp_shots_total.py -- reviewer W5(ii): the shot-robustness comparison at EQUAL
 TOTAL measurement budget (circuit executions), not per-expectation shots.
 
+STATUS (December 2026): superseded by exp_shots_sampled.py (same Gaussian shot model and frozen
+fusion as exp_shots.py; see the note there).
+
 Fusion needs 2 measurement settings (Z on every qubit of each finished
 subcircuit); reconstruction needs n_subexp quasiprobability subexperiments per
 expectation family. At a total budget B:

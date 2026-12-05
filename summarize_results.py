@@ -109,13 +109,25 @@ def qiskit():
 
 def scaleup():
     rows = load("scaleup_results.json")
+    if rows:
+        sec("SCALE-UP, finite-difference trainer (superseded: runs at n >= 14 were cut short by scipy's maxfun)")
+        for r in rows:
+            b0 = f"{r['acc_B0']:.3f}" if r.get("acc_B0") is not None else "--"
+            print(f"n={r['qubits']:2d} k={r['n_cuts']:2d}: fusion={r['acc_fusion']:.3f}"
+                  f"+/-{r['acc_fusion_std']:.3f}  B0={b0}  9^k={r['recon_overhead_9k']:.1e}")
+    rows = load("scaleup_exact_results.json")
     if not rows:
         return
-    sec("SCALE-UP (W2)  fusion where reconstruction is infeasible")
-    for r in rows:
-        b0 = f"{r['acc_B0']:.3f}" if r.get("acc_B0") is not None else "--(infeasible)"
-        print(f"n={r['qubits']:2d} k={r['n_cuts']:2d}: fusion={r['acc_fusion']:.3f}"
-              f"+/-{r['acc_fusion_std']:.3f}  B0={b0}  9^k={r['recon_overhead_9k']:.1e}")
+    import numpy as np
+    sec("SCALE-UP, exact gradients, every model converged (accuracy on 2000 test points)")
+    ref = [r for r in rows if r["block"] == "reference"]
+    for n in sorted({r["qubits"] for r in ref}):
+        for k in sorted({r["n_cuts"] for r in ref if r["qubits"] == n}):
+            rs = [r for r in ref if r["qubits"] == n and r["n_cuts"] == k]
+            m = lambda key: (f"{np.mean([r[key] for r in rs]):.3f}" if all(key in r for r in rs) else "  -- ")
+            print(f"n={n:2d} k={k:2d} seeds={len(rs)}: coupled={m('acc_ref_lin_big')}  coupled+MLP={m('acc_ref_mlp_big')}  "
+                  f"fusion={m('acc_fus_big')}  fusion+products={m('acc_fus_prod_big')}  classical MLP={m('acc_mlp_big')}  "
+                  f"converged={sum(bool(r['converged_ref_lin']) for r in rs)}/{len(rs)}")
 
 
 def tfim():

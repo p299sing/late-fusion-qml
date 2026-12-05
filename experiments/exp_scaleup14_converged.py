@@ -6,6 +6,10 @@ maxiter=150, and we record the optimiser's own convergence flag, iteration count
 the comparison at n=14 is between converged models. Same data/split/config as exp_scaleup14.py.
 Run:  OMP_NUM_THREADS=1 python -m experiments.exp_scaleup14_converged   (8 processes; hours per row)
 Output: results/scaleup_n14_converged.json (written after every row)
+
+STATUS (December 2026): superseded by exp_scaleup_exact.py.  The nominal budget of 150 iterations was
+not reached: scipy's maxfun = 15000 allows at most 116 gradient evaluations for the reference and
+42 for the fusion model, so the label "converged" does not hold for this run.
 """
 import json, os, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
