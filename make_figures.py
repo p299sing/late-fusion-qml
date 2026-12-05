@@ -361,13 +361,17 @@ def fig_scaling_panel():
     xr, mr, sr = _ms("acc_ref_lin_big")
     err_b0 = ax1.errorbar(xr, mr, yerr=sr, marker="^", ls="--", color=STYLE["gray"], lw=1, ms=4, capsize=2,
                           label="coupled reference")
+    # a width whose reference stopped at its iteration cap (not converged) gets an open marker
+    for n in xr:
+        if not all(r.get("converged_ref_lin", True) for r in rows if r["qubits"] == n):
+            ax1.plot([n], [mr[xr.index(n)]], marker="^", ls="none", mfc="white", mec=STYLE["gray"], ms=4, zorder=5)
     xf, mf, sf = _ms("acc_fus_big")
     err_fu = ax1.errorbar(xf, mf, yerr=sf, marker="o", ls="-", color=STYLE["fusion_color"], ms=4, capsize=2,
                           label="uncoupled fusion")
     xm, mm, sm = _ms("acc_mlp_big")
     (l_mlp,) = ax1.plot(xm, mm, marker="D", ls=":", color=STYLE["accent"], ms=3.5, lw=1, label="classical MLP")
     ax1.set_xlabel("total qubits $n$ (cross gates $k=n/2$)"); ax1.set_ylabel("accuracy")
-    ax1.set_ylim(0.75, 0.95); ax1.set_xticks(ns); ax1.set_xlim(ns[0] - 0.4, ns[-1] + 0.4)
+    ax1.set_ylim(0.72 if JOURNAL else 0.75, 0.95); ax1.set_xticks(ns)     # journal: room for the legend under the n=20 points; ax1.set_xlim(ns[0] - 0.4, ns[-1] + 0.4)
     handles = [err_b0, err_fu, l_mlp]
     if JOURNAL:
         ax1.legend(handles, [h.get_label() for h in handles], fontsize=LEGSZ, loc="lower left", ncol=3, frameon=False)

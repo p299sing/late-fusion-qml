@@ -29,7 +29,9 @@ registers can be added with --size-widths (20 qubits at 1008 points takes hours 
 
 Outputs: results/scaleup_exact_results.json (appended run by run; safe to resume)
 Run:  OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 12 14 16
-      OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 20 --seeds 0 1 2 --cap 150 --threads 8
+      OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 20 --seeds 0 --cap 150 --threads 5
+          (stored rows: one such process per seed 0, 1, 2, about 1.5 h each; the reference stops at
+           the cap with converged_ref_lin = False, so these rows support no equivalence claim)
       OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --sample-sizes
 """
 import os

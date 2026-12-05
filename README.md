@@ -47,7 +47,7 @@ Table and figure numbers follow the journal build of the December 2026 revision 
 | classical split-feature fusion / train-free proxy | `python -m experiments.exp_classical_split` |
 | entangled-data boundary at several shot budgets (Fig. 4) | `python -m experiments.exp_quantum_shots` (single budget: `exp_quantum`) |
 | TFIM | `python -m experiments.exp_tfim` |
-| Fig. 5(a) (width scaling, exact gradients, every model converged) | `python -m experiments.exp_scaleup_exact --widths 12 14 16`, `--sample-sizes` |
+| Fig. 5(a) (width scaling, exact gradients; every model converged up to 16 qubits, reference capped at 150 iterations at 20 qubits) | `python -m experiments.exp_scaleup_exact --widths 12 14 16`, `--sample-sizes`, `--widths 20 --seeds 0 --cap 150 --threads 5` (one process per seed 0, 1, 2) |
 | gradient variance against width | `python -m experiments.exp_trainability_wide` |
 | coupling depth (Figs. 5(b), 7) and widths 4 to 8 | `python -m experiments.exp_multilayer`, `exp_deep_coupling`, `exp_scale_qubits` |
 | paired statistics and TOST equivalence (appendix D) | `python -m experiments.analyze_controls` (converged controls → `controls_summary.json`), `python -m experiments.analyze_significance` (fixed-budget studies) |
