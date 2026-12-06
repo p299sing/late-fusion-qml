@@ -147,9 +147,27 @@ def _check_threads():
     return d
 
 
+def _check_restart():
+    """train_coupled(z0=...): the default start given explicitly reproduces the run, and a run
+    continued from a saved iterate does not end above the loss it started from."""
+    rng = np.random.default_rng(5)
+    cfg = QNNConfig(n_A=2, n_B=2, depth=2, n_cuts=2, trainable_coupling=True)
+    X = rng.uniform(-np.pi / 2, np.pi / 2, (24, cfg.n)); y = (X[:, 0] * X[:, 2] > 0).astype(float)
+    a = fg.train_coupled(cfg, X, y, seed=3, maxiter=12)
+    d = len(a.head) - 1
+    start = np.concatenate([init_params(cfg, seed=3), np.zeros(d + 1)])
+    b = fg.train_coupled(cfg, X, y, seed=3, maxiter=12, z0=start)
+    same = max(float(np.max(np.abs(a.params - b.params))), float(np.max(np.abs(a.head - b.head))))
+    assert same == 0.0, same
+    c = fg.train_coupled(cfg, X, y, seed=3, maxiter=5000, z0=np.concatenate([a.params, a.head]))
+    assert c.history["converged"] and c.history["loss"] <= a.history["loss"] + 1e-12, (c.history, a.history["loss"])
+    return a.history["loss"] - c.history["loss"]
+
+
 if __name__ == "__main__":
     print(f"features / entropy vs gate-by-gate simulator: max |diff| = {_check_features():.2e}")
     print(f"analytic vs central-difference gradients:     max rel err = {_check_gradients():.2e}")
     print(f"objectives vs train.py definitions:           max |diff| = {_check_losses():.2e}")
     print(f"thread-pool vs serial evaluation:             max |diff| = {_check_threads():.2e}")
+    print(f"continuing from a saved iterate:              loss decrease = {_check_restart():.2e}")
     print("OK")

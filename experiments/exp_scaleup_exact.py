@@ -14,9 +14,9 @@ data and splits of exp_scaleup.py / exp_scaleup14.py (synthetic_partition(alpha=
   fus_prod fusion with the classical cross-register products appended
   mlp      classical MLP (32,16) on the raw features, same samples       (classical anchor)
 
-Every model runs until L-BFGS-B stops on its own criterion, except where --cap limits the
-reference (20 qubits); the iteration count, final loss, gradient norm and convergence flag are
-stored for every model.  Each run is scored twice: on the 48-60 test points of the original
+Every model runs until L-BFGS-B stops on its own criterion (--cap, default 5000, is an upper bound
+on the iterations of the reference that no stored run reached); the iteration count, final loss,
+gradient norm and convergence flag are stored for every model.  Each run is scored twice: on the 48-60 test points of the original
 split (acc_*) and on 2000 further points of the same task (acc_*_big, drawn by
 datasets.synthetic_partition_with_extra), because one test point of the original split is
 worth 0.017-0.021 of accuracy.
@@ -29,9 +29,15 @@ registers can be added with --size-widths (20 qubits at 1008 points takes hours 
 
 Outputs: results/scaleup_exact_results.json (appended run by run; safe to resume)
 Run:  OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 12 14 16
-      OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 20 --seeds 0 --cap 150 --threads 5
-          (stored rows: one such process per seed 0, 1, 2, about 1.5 h each; the reference stops at
-           the cap with converged_ref_lin = False, so these rows support no equivalence claim)
+      LFQML_CHECKPOINTS=/some/dir OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --widths 20 --seeds 0 --threads 3
+          (stored rows: one such process per seed 0..4; the reference converges after 200-307
+           iterations, 3.1-4.7 h per run on three threads with five runs side by side.  With
+           LFQML_CHECKPOINTS set, the iterate is saved every 10 iterations and the same command
+           continues an interrupted run from it.)
+      An earlier run that stopped the 20-qubit reference at 150 iterations (seeds 0, 1, 2; not
+      converged) is kept in results/scaleup_exact_n20_capped150.json for the record.  Its fusion and
+      MLP columns are identical to the rows above; its reference accuracies (0.828, 0.820, 0.793)
+      became 0.826, 0.827, 0.800 at convergence.
       OMP_NUM_THREADS=1 python -m experiments.exp_scaleup_exact --sample-sizes
 """
 import os
@@ -55,6 +61,7 @@ from lfqml.metrics import classification_metrics
 RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
 OUT = os.path.join(RESULTS, "scaleup_exact_results.json")
 ALPHA = 0.3
+CKPT = os.environ.get("LFQML_CHECKPOINTS")      # directory for the saved iterates of the 20-qubit reference (optional)
 # width -> (cut counts, seeds, n_samples): the configurations of exp_scaleup.py / exp_scaleup14.py
 WIDTHS = {12: ([1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4], 200), 14: ([1, 4, 7], [0, 1, 2], 200),
           16: ([8], [0, 1, 2, 3, 4], 160), 20: ([10], [0, 1, 2, 3, 4], 160)}
@@ -106,19 +113,52 @@ def one_run(job):
     row = {"block": "reference", "qubits": n, "n_cuts": k, "seed": seed, "n_train": ntr, "n_test": nsamp - ntr,
            "n_big": N_BIG, "cap": cap, "recon_overhead_9k": float(9 ** k),
            "recon_overhead_joint": float((2 ** (k + 1) - 1) ** 2)}
-    fus = fg.train_fusion(cfg, Xtr, ytr, seed=seed, hidden=8 + half, maxiter=5000)
-    row.update(_stats(fus, Xtr, ytr, Xte, yte, "fus", big))
-    fusp = fg.train_fusion(cfg, Xtr, ytr, seed=seed, hidden=8 + half, products=True, maxiter=5000)
-    row.update(_stats(fusp, Xtr, ytr, Xte, yte, "fus_prod", big))
-    mlp = MLPClassifier((32, 16), max_iter=1500, random_state=seed).fit(Xtr, ytr)
-    row["acc_mlp"], row["acc_mlp_big"] = float(mlp.score(Xte, yte)), float(mlp.score(Xbig, ybig))
+
+    def small_models():
+        out = {}
+        fus = fg.train_fusion(cfg, Xtr, ytr, seed=seed, hidden=8 + half, maxiter=5000)
+        out.update(_stats(fus, Xtr, ytr, Xte, yte, "fus", big))
+        fusp = fg.train_fusion(cfg, Xtr, ytr, seed=seed, hidden=8 + half, products=True, maxiter=5000)
+        out.update(_stats(fusp, Xtr, ytr, Xte, yte, "fus_prod", big))
+        mlp = MLPClassifier((32, 16), max_iter=1500, random_state=seed).fit(Xtr, ytr)
+        out["acc_mlp"], out["acc_mlp_big"] = float(mlp.score(Xte, yte)), float(mlp.score(Xbig, ybig))
+        return out
 
     chunk = 1 if n >= 20 else None
-    t0, ticks = time.time(), []
-    ref = fg.train_coupled(cfg, Xtr, ytr, seed=seed, head="linear", maxiter=cap, chunk=chunk, workers=threads,
-                           callback=(lambda xk: (ticks.append(time.time() - t0),
-                                                 print(f"  n={n} seed={seed} it {len(ticks)} {ticks[-1] / 60:.1f} min", flush=True)
-                                                 if len(ticks) % 10 == 0 else None)) if n >= 20 else None)
+    if n >= 20:
+        # The reference takes hours at this width: fusion and the classical anchor are trained in a side
+        # thread meanwhile, and the reference iterate is saved every 10 iterations so that an
+        # interrupted run can continue from it (row["restarted_at"] records the iteration, 0 if never).
+        from concurrent.futures import ThreadPoolExecutor
+        side = ThreadPoolExecutor(1)
+        small = side.submit(small_models)
+        ckpt = os.path.join(CKPT, f"scaleup_exact_n{n}_k{k}_seed{seed}.npz") if CKPT else None
+        z0, done_it = None, 0
+        if ckpt and os.path.exists(ckpt):
+            c = np.load(ckpt)
+            z0, done_it = c["z"], int(c["it"])
+            print(f"  n={n} seed={seed}: continuing from the iterate saved at iteration {done_it}", flush=True)
+        t0, ticks = time.time(), []
+
+        def tick(intermediate_result):
+            ticks.append(time.time() - t0)
+            if len(ticks) % 10 == 0:
+                print(f"  n={n} seed={seed} it {done_it + len(ticks)} loss {intermediate_result.fun:.6f} "
+                      f"{ticks[-1] / 60:.1f} min", flush=True)
+                if ckpt:
+                    np.savez(ckpt + ".tmp.npz", z=intermediate_result.x, it=done_it + len(ticks))
+                    os.replace(ckpt + ".tmp.npz", ckpt)
+        ref = fg.train_coupled(cfg, Xtr, ytr, seed=seed, head="linear", maxiter=cap, chunk=chunk, workers=threads,
+                               callback=tick, z0=z0)
+        row.update(small.result())
+        side.shutdown()
+        row["restarted_at"] = done_it
+        if ckpt:
+            np.savez(ckpt.replace(".npz", "_final.npz"), z=np.concatenate([ref.params, ref.head]),
+                     it=done_it + ref.history["nit"])
+    else:
+        row.update(small_models())
+        ref = fg.train_coupled(cfg, Xtr, ytr, seed=seed, head="linear", maxiter=cap, chunk=chunk, workers=threads)
     row.update(_stats(ref, Xtr, ytr, Xte, yte, "ref_lin", big, threads))
     row["S_A"] = ref.cut_entropy(Xte)
     row["coupling_angle"] = float(ref.params[-1])

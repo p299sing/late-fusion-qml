@@ -48,7 +48,7 @@ Table and figure numbers follow the journal build of the December 2026 revision 
 | classical split-feature fusion / train-free proxy | `python -m experiments.exp_classical_split` |
 | entangled-data boundary at several shot budgets (Fig. 4) | `python -m experiments.exp_quantum_shots` (single budget: `exp_quantum`) |
 | TFIM | `python -m experiments.exp_tfim` |
-| Fig. 5(a) (width scaling, exact gradients; every model converged up to 16 qubits, reference capped at 150 iterations at 20 qubits) | `python -m experiments.exp_scaleup_exact --widths 12 14 16`, `--sample-sizes`, `--widths 20 --seeds 0 --cap 150 --threads 5` (one process per seed 0, 1, 2) |
+| Fig. 5(a) (width scaling, exact gradients; every model converged, 12 to 20 qubits) | `python -m experiments.exp_scaleup_exact --widths 12 14 16`, `--sample-sizes`, and for 20 qubits `--widths 20 --seeds S --threads 3` with `LFQML_CHECKPOINTS=<dir>` (one process per seed S = 0..4, 3 to 5 hours each; an interrupted run continues from its saved iterate) |
 | gradient variance against width | `python -m experiments.exp_trainability_wide` |
 | coupling depth (Figs. 5(b), 7) and widths 4 to 8 | `python -m experiments.exp_multilayer`, `exp_deep_coupling`, `exp_scale_qubits` |
 | paired statistics and TOST equivalence (appendix D) | `python -m experiments.analyze_controls` (converged controls → `controls_summary.json`), `python -m experiments.analyze_significance` (fixed-budget studies) |
@@ -72,6 +72,7 @@ Table and figure numbers follow the journal build of the December 2026 revision 
 | `exp_qiskit` | the overhead that the library reports (9^k by construction) | `exp_qiskit_fixed` (measured variance) |
 | `exp_scaleup`, `exp_scaleup14`, `exp_scaleup14_converged` | scale-up with finite differences; runs at 14 qubits and above were cut short by `maxfun` | `exp_scaleup_exact` |
 | `exp_trainability` | gradient variance of a depth-20 probe circuit up to 10 qubits | `exp_trainability_wide` (to 16 qubits, and the paper's own circuits) |
+| `results/scaleup_exact_n20_capped150.json` (result file) | three 20-qubit runs whose reference was stopped at 150 iterations before it converged | the five converged 20-qubit rows of `results/scaleup_exact_results.json` |
 
 Each of these scripts carries a status note at the top of its docstring.
 

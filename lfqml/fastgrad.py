@@ -401,10 +401,13 @@ def _minimise(fun, z0, maxiter, gtol, ftol, callback=None):
 
 def train_coupled(cfg: QNNConfig, X, y, seed: int = 0, head: str = "linear", hidden: int = 8,
                   l2: float = 1e-3, maxiter: int = 150, gtol: float = 1e-5, ftol: float = 2.2e-9,
-                  chunk: int | None = None, workers: int = 1, callback=None) -> FastModel:
+                  chunk: int | None = None, workers: int = 1, callback=None, z0=None) -> FastModel:
     """Coupled (uncut) reference.  head="linear" is train.train_qnn's model and loss;
-    head="mlp" gives the reference the same MLP head (and head penalty) as late fusion."""
+    head="mlp" gives the reference the same MLP head (and head penalty) as late fusion.
+    z0, if given, replaces the initial point (used to continue an interrupted long run from a
+    saved iterate; the default start is init_params(cfg, seed) with a zero or random head)."""
     y = np.asarray(y, dtype=float)
+    z0_user = z0
     circ = CoupledCircuit(cfg, X, chunk=chunk, workers=workers)
     P, d, N = param_count(cfg), circ.n_feat, len(y)
     theta0 = init_params(cfg, seed=seed)
@@ -412,6 +415,9 @@ def train_coupled(cfg: QNNConfig, X, y, seed: int = 0, head: str = "linear", hid
         z0 = np.concatenate([theta0, np.zeros(d + 1)])
     else:
         z0 = np.concatenate([theta0, 0.1 * np.random.default_rng(seed).standard_normal(d * hidden + 2 * hidden + 1)])
+    if z0_user is not None:
+        assert len(z0_user) == len(z0)
+        z0 = np.asarray(z0_user, dtype=float)
 
     def fun(z):
         theta, hp = z[:P], z[P:]
