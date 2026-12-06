@@ -167,7 +167,7 @@ def fig_trainability():
 
 
 def fig_qdial_frontier():
-    """Q-dial Pareto frontier (accuracy vs retained cost) for low/mid/high alpha."""
+    """Q-dial frontier (accuracy vs retained Schmidt mass, which is not a sampling overhead) for low/mid/high alpha."""
     rows = _load("h1_results.json")
     alphas = sorted(set(r["alpha"] for r in rows))
     picks = [alphas[0], alphas[len(alphas) // 2], alphas[-1]]
@@ -181,7 +181,7 @@ def fig_qdial_frontier():
         std = [np.std([cv[i]["accuracy"] for cv in curves]) for i in range(len(Qs))]
         ax.errorbar(cost, acc, yerr=std, marker="o", ms=3, color=c, capsize=2,
                     lw=1, label=f"$\\alpha={a}$")
-    ax.set_xscale("log"); ax.set_xlabel("retained sampling overhead (floored at 1)")
+    ax.set_xscale("log"); ax.set_xlabel("retained Schmidt mass (floored at 1)")
     ax.set_ylabel("accuracy"); ax.legend()
     _save(fig, "qdial_frontier")
 

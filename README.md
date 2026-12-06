@@ -43,6 +43,7 @@ Table and figure numbers follow the journal build of the December 2026 revision 
 | live hardware (needs an IBM account) | `python -m experiments.exp_hardware`, `exp_hardware_budget`; multi-backend sensitivity and the dial on a device: `exp_hardware_qmi budget` / `exp_hardware_qmi dial` → `hardware_qmi_budget.json`, `hardware_qmi_dial.json`; ideal-sampler replay of the equal-budget instances (no account needed): `exp_hardware_shotnoise` |
 | physical reconstruction dial (Fig. 8) | `python -m experiments.exp_qdial_physical` |
 | diagnostic grid (104 runs, Fig. 9) | `python -m experiments.exp_dense_alpha` |
+| what the cut entanglement S_A bounds (appendix A): the withdrawn envelope for the fusion gap, the exact counterexample with the coupling angle fixed at π, and the correlation bound that does hold | `python -m experiments.analyze_sa_envelope` → `sa_envelope_check.json` |
 | learned truncation against the dial, including the matched-head control | `python -m experiments.exp_marshall` |
 | classical split-feature fusion / train-free proxy | `python -m experiments.exp_classical_split` |
 | entangled-data boundary at several shot budgets (Fig. 4) | `python -m experiments.exp_quantum_shots` (single budget: `exp_quantum`) |
